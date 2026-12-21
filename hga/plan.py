@@ -30,6 +30,8 @@ Task = Literal[
     "spatial_plot",
     "gene_set_enrichment",
     "annotation_qc",
+    "human_align",
+    "clinvar_annotate",
 ]
 
 
@@ -72,6 +74,11 @@ class Study(BaseModel):
     gene_background: str | None = None
     gmt: str | None = None
     annotated_json: str | None = None
+    query_fasta: str | None = None
+    reference_fasta: str | None = None
+    reference_region: str | None = Field(default=None, max_length=64)
+    input_vcf: str | None = None
+    clinvar_vcf: str | None = None
 
 
 # Dependency order is also the execution order.
@@ -102,6 +109,10 @@ TASKS = {
     "spatial_plot": ("Plot gsMap spatial LDSC results as PNG/PDF/SVG", [], ["spatial_results", "spatial_coords"]),
     "gene_set_enrichment": ("Local GMT overrepresentation and BH", [], ["gene_list", "gene_background", "gmt"]),
     "annotation_qc": ("Aggregate local pre-annotated Nirvana JSON", [], ["annotated_json", "build"]),
+    "human_align": ("Map one short human sequence within a declared reference window", [],
+                    ["query_fasta", "reference_fasta", "reference_region"]),
+    "clinvar_annotate": ("Join local human SNVs to a matching ClinVar VCF", [],
+                        ["input_vcf", "clinvar_vcf"]),
 }
 TOOLS = {
     "plink": "plink",
@@ -116,7 +127,7 @@ TOOLS = {
 }
 SUFFIXES = {"ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
 FILES = {"summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
-         "spatial_results", "spatial_coords", "gene_list", "gene_background", "gmt", "annotated_json"}
+         "spatial_results", "spatial_coords", "gene_list", "gene_background", "gmt", "annotated_json", "query_fasta", "reference_fasta", "input_vcf", "clinvar_vcf"}
 
 
 def executable(name: str) -> str | None:
@@ -167,7 +178,7 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
         required.remove("ldm")
         required.add("bfile")
     errors = [f"Missing field {key}" for key in sorted(required) if not getattr(study, key)]
-    for step, package in [("tensorqtl", "tensorqtl"), ("single_cell", "scanpy")]:
+    for step, package in [("tensorqtl", "tensorqtl"), ("single_cell", "scanpy"), ("human_align", "Bio")]:
         if step in steps and not find_spec(package):
             errors.append(f"Missing Python package {package}")
     if ("spatial_plot" in steps and study.spatial_coords and study.spatial_coords.lower().endswith(".h5ad")

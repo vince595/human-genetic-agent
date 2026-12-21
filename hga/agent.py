@@ -38,6 +38,8 @@ INTENTS = {
     "spatial_plot": r"空间富集图|spatial.enrichment|plot.spatial",
     "gene_set_enrichment": r"基因集富集|gene.set.enrichment",
     "annotation_qc": r"nirvana|annotation.qc|注释质控",
+    "human_align": r"align.human|human.sequence|人类序列比对",
+    "clinvar_annotate": r"clinvar|vcf.ann|vcf.注释",
 }
 
 

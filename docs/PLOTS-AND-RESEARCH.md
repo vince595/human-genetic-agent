@@ -1,4 +1,4 @@
-# Figures and research helpers · v0.2.5
+# Figures and research helpers · v0.2.6
 
 ## SMR/coloc regional evidence
 
@@ -43,12 +43,12 @@ hga research annotation-qc --json upstream.json.gz --build GRCh38
 
 | Reference | Present in HGA | Not integrated |
 | --- | --- | --- |
-| [GenomAgent](https://github.com/kimia-abedini/genomagent) | public human gene and chromosome lookup; existing opt-in public rsID lookup | multi-agent question answering, cross-database consensus, sequence alignment |
+| [GenomAgent](https://github.com/kimia-abedini/genomagent) | public human gene and chromosome lookup, bounded human-reference sequence mapping; existing opt-in public rsID lookup | multi-agent question answering, cross-database consensus, genome-wide alignment |
 | [GenoMAS](https://github.com/Liu-Hy/GenoMAS) | registered expression/QTL/Scanpy workflows | open-ended agent-generated code execution |
-| [ClawBio](https://github.com/ClawBio/ClawBio) | narrow opt-in public rsID query; existing PLINK/GCTA analysis tools | other upstream Skills including personalized drug guidance |
+| [ClawBio](https://github.com/ClawBio/ClawBio) | narrow opt-in public rsID query; existing PLINK/GCTA analysis tools | other upstream Skills and personalized drug guidance; HGA provides only a public CPIC catalogue index |
 | [NCBI GeneAgent](https://github.com/ncbi-nlp/GeneAgent) | local enrichment and public PubMed retrieval | full multi-database self-verifying LLM workflow |
 | [K-Dense Geneticist](https://github.com/K-Dense-AI/scientific-agents/blob/main/scientific-agents/geneticist/AGENTS.md) | HGA checks genome build, LD ancestry and harmonization; use QC/checks before interpretation | general expert persona, sequencing-artifact audit and clinical classification |
-| [Nirvana](https://github.com/Illumina/Nirvana) | local annotation-QC intake | external binary, database redistribution, raw VCF annotation; upstream license must be reviewed separately |
+| [Nirvana](https://github.com/Illumina/Nirvana) | local annotation-QC intake; separate ClinVar evidence matching for raw human SNV VCF | Nirvana executable or full functional variant-effect prediction |
 | BioDiscoveryAgent | no perturbation design | not included |
 
 HGA ships one Skill and three MCP tools. The research command does not install arbitrary upstream agents or send local input files to an external LLM or service.

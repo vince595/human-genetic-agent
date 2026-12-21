@@ -14,20 +14,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install ".[server,test,spatial]"
+      - run: python -m pip install ".[server,test,spatial,alignment,pgxindex]"
       - run: python -m pytest -q tests
       - run: python release.py
       - run: python -c "import zipfile,pathlib; zipfile.ZipFile(next(pathlib.Path('dist').glob('HGA-*.zip'))).extractall('unpacked')"
       - run: python unpacked/HGA/start.py
-      - name: Stage verified v0.2.5 distributables
-        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.5]')
+      - name: Stage verified v0.2.6 distributables
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.6]')
         uses: actions/upload-artifact@v4
         with:
-          name: hga-preview-v025-assets
+          name: hga-preview-v026-assets
           path: |
-            dist/HGA-0.2.5-source.zip
-            dist/HGA-0.2.5-SHA256SUMS.txt
-            dist/human_genetic_agent-0.2.5-py3-none-any.whl
+            dist/HGA-0.2.6-source.zip
+            dist/HGA-0.2.6-SHA256SUMS.txt
+            dist/human_genetic_agent-0.2.6-py3-none-any.whl
           if-no-files-found: error
           retention-days: 7
   gsmap:
@@ -69,8 +69,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python start.py full
-  publish_private_v025:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.5]') }}
+  publish_private_v026:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.6]') }}
     needs: [core, gsmap]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: hga-preview-v025-assets
+          name: hga-preview-v026-assets
           path: dist
       - name: Verify assets and publish private research preview
         working-directory: dist
@@ -90,8 +90,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO" --jq .private)" = true
-          sha256sum --check HGA-0.2.5-SHA256SUMS.txt
-          gh release create v0.2.5 \
-            --target "$GITHUB_SHA" --prerelease --title "HGA v0.2.5 | Private Research Preview" \
-            --notes "Adds PDF/SVG/PNG regional SMR/coloc and gsMap spatial figures, local gene set enrichment and aggregate annotation QC, and opt-in NCBI research lookups. Figures validated on synthetic inputs; no biological replication or clinical claim. See docs/PLOTS-AND-RESEARCH.md." \
-            HGA-0.2.5-source.zip HGA-0.2.5-SHA256SUMS.txt human_genetic_agent-0.2.5-py3-none-any.whl
+          sha256sum --check HGA-0.2.6-SHA256SUMS.txt
+          gh release create v0.2.6 \
+            --target "$GITHUB_SHA" --prerelease --title "HGA v0.2.6 | Private Research Preview" \
+            --notes "Adds local short human sequence-to-window alignment, exact matching of human germline SNVs against a local ClinVar VCF, and opt-in public CPIC catalogue retrieval. Research-only: no clinical interpretation, prescription, or genetic perturbation design. See docs/HUMAN-REFERENCE.md." \
+            HGA-0.2.6-source.zip HGA-0.2.6-SHA256SUMS.txt human_genetic_agent-0.2.6-py3-none-any.whl

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.6 — private research preview
+- Added local short-fragment human reference-window alignment with Biopython; ambiguous alignments are not reported as unique.
+- Added exact `CHROM/POS/REF/ALT` ClinVar matching for biallelic human germline SNVs in matching declared reference builds. No genotypes or sample IDs in the evidence table.
+- Added read-only CPIC public catalogue lookup using a local workbook or an explicitly requested public download. No patient data, treatment or dose output.
+- One bundled Skill, three MCP tools and twenty registered study actions. No perturbation-design integration.
+
 ## v0.2.5 — private research preview
 - Save matched-variant regional association plots with SMR/HEIDI and coloc posterior summaries.
 - Plot official gsMap spot-level spatial LDSC results with explicit orientation and spot-ID matching; export PNG, PDF and SVG for both new figures and the existing GWAS/cis-QTL plots.

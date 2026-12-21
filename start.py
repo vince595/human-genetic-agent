@@ -43,6 +43,10 @@ def main():
     extra = ""
     if args == ["bench","--suite","pbmc"]:
         extra = "singlecell"
+    elif args[:2] == ["research", "align-human"]:
+        extra = "alignment"
+    elif args[:2] == ["research", "cpic"]:
+        extra = "pgxindex"
     elif args[:1] == ["plot-spatial"] and any(x.lower().endswith(".h5ad") for x in args[1:]):
         extra = "spatial"
     elif args[:1] in (["api"],["mcp"]):

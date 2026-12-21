@@ -33,3 +33,7 @@ Official gsMap is a separate local CLI integration, not an MCP task or a second 
 ## Figures and research utilities
 
 Registered `smr`/`coloc` runs can produce regional comparisons; `spatial_plot` makes maps from existing official gsMap spatial LDSC output and declared coordinates. Confirm axis orientation against the reference image. Figures have PNG/PDF/SVG outputs. Use registered `gene_set_enrichment` or `annotation_qc` for local data; do not quote genotype records or gene hits if the user did not authorize their disclosure. For optional CLI NCBI lookup, first confirm that the exact input is a public human gene symbol and approved for external retrieval. Never use it to send patient or dataset identifiers. See docs/PLOTS-AND-RESEARCH.md.
+
+## Human reference and evidence lookup
+
+Use registered `human_align` for a local fragment mapped to an explicitly declared human reference window, and `clinvar_annotate` for local exact germline SNV evidence. Never paste raw human sequence, VCF or per-person variant output into a remote tool. `hga research cpic` is an optional catalogue index, not clinical guidance; explicit download only fetches a public workbook. Do not use these tools to infer clinical care or to design perturbations. See docs/HUMAN-REFERENCE.md.

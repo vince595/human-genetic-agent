@@ -1,10 +1,10 @@
 # Human Genetic Agent（HGA）
 
-**v0.2.5 · GitHub 私有预览版，仅用于科研。**
+**v0.2.6 · GitHub 私有预览版，仅用于科研。**
 
-[下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.5) · [逐平台安装命令](INSTALL.md) · [English README](../README.md)
+[下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.6) · [逐平台安装命令](INSTALL.md) · [English README](../README.md)
 
-最快的方式是安装 **Python 3.12**，下载并解压 `HGA-0.2.5-source.zip`，在解压出的 `HGA` 目录运行 `python start.py`（Windows 也可用 `py -3.12 start.py`）。默认是**合成数据示例**，不用 Docker、R 或大模型密钥。
+最快的方式是安装 **Python 3.12**，下载并解压 `HGA-0.2.6-source.zip`，在解压出的 `HGA` 目录运行 `python start.py`（Windows 也可用 `py -3.12 start.py`）。默认是**合成数据示例**，不用 Docker、R 或大模型密钥。
 
 | 平台 | 推荐方式 |
 | --- | --- |
@@ -24,3 +24,6 @@
 
 
 **本版出图和检索：**SMR/coloc 区域对比图、gsMap 空间 LDSC 点位图，统一保存 PNG/PDF/SVG。新增本地 GMT 基因集富集和已注释 Nirvana JSON 的汇总质控，以及显式同意后发送单个人类基因符号到 NCBI 的基因或文献查询。[出图命令、输入格式和截图能力对照](PLOTS-AND-RESEARCH.md)。
+
+
+**v0.2.6 新增：**人类短片段比对到指定参考窗口；本地 VCF 与同版 ClinVar 逐等位基因匹配；按公开基因名和药名查 CPIC 指南链接。[三个命令与输入要求](HUMAN-REFERENCE.md)。不生成个体用药、剂量建议或遗传扰动设计。

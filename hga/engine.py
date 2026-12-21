@@ -209,6 +209,18 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
 
                 result = annotation_qc(paths["annotated_json"], study.build)
                 (stage / "annotation_qc.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+            elif step == "human_align":
+                from .human_alignment import align_human_window
+
+                detail = align_human_window(paths["query_fasta"], paths["reference_fasta"], study.build,
+                                            study.reference_region)
+                (stage / "human_alignment.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")
+                result = {"status": detail["status"], "genome_wide_uniqueness_tested": False}
+            elif step == "clinvar_annotate":
+                from .human_vcf import annotate_vcf
+
+                detail = annotate_vcf(paths["input_vcf"], paths["clinvar_vcf"], study.build, stage / "clinvar")
+                result = {"records": detail["records"], **detail["status_counts"]}
             elif step == "align":
                 result = align(summary, qtl, stage)
             else:

@@ -72,6 +72,22 @@ def main():
     annotation = research_actions.add_parser("annotation-qc")
     annotation.add_argument("--json", type=Path, required=True)
     annotation.add_argument("--build", choices=("GRCh37", "GRCh38"), required=True)
+    sequence = research_actions.add_parser("align-human", help="Map a local fragment within one trusted human reference window")
+    sequence.add_argument("--query", type=Path, required=True)
+    sequence.add_argument("--reference", type=Path, required=True)
+    sequence.add_argument("--build", choices=("GRCh37", "GRCh38"), required=True)
+    sequence.add_argument("--region", required=True)
+    vcf = research_actions.add_parser("annotate-vcf", help="Join exact biallelic SNVs to a local ClinVar VCF")
+    vcf.add_argument("--vcf", type=Path, required=True)
+    vcf.add_argument("--clinvar-vcf", type=Path, required=True)
+    vcf.add_argument("--build", choices=("GRCh37", "GRCh38"), required=True)
+    vcf.add_argument("--out", type=Path, required=True)
+    pgx = research_actions.add_parser("cpic", help="Find public CPIC guideline links, not drug or dose advice")
+    pgx.add_argument("--gene", required=True)
+    pgx.add_argument("--drug", required=True)
+    catalogue = pgx.add_mutually_exclusive_group(required=True)
+    catalogue.add_argument("--pairs", type=Path, help="Local current CPIC gene-drug pairs workbook")
+    catalogue.add_argument("--fetch-public", action="store_true", help="Download the public workbook with no patient data or search terms")
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -137,8 +153,20 @@ def main():
                 result = helper.lookup(args.symbol, db, args.allow_public_lookup)
             elif args.research_action == "enrich":
                 result = helper.enrich(args.genes, args.background, args.gmt)
-            else:
+            elif args.research_action == "annotation-qc":
                 result = helper.annotation_qc(args.json, args.build)
+            elif args.research_action == "align-human":
+                from .human_alignment import align_human_window
+
+                result = align_human_window(args.query, args.reference, args.build, args.region)
+            elif args.research_action == "annotate-vcf":
+                from .human_vcf import annotate_vcf
+
+                result = annotate_vcf(args.vcf, args.clinvar_vcf, args.build, args.out)
+            else:
+                from .pgx_catalog import guideline_index
+
+                result = guideline_index(args.gene, args.drug, pairs=args.pairs, fetch_public=args.fetch_public)
         elif args.command == "list":
             result = catalog(root)
         elif args.command == "verify":
