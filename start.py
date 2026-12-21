@@ -43,6 +43,8 @@ def main():
     extra = ""
     if args == ["bench","--suite","pbmc"]:
         extra = "singlecell"
+    elif args[:1] == ["plot-spatial"] and any(x.lower().endswith(".h5ad") for x in args[1:]):
+        extra = "spatial"
     elif args[:1] in (["api"],["mcp"]):
         extra = "server"
     marker=env/("installed-"+(extra or "core"))

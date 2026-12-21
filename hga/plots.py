@@ -1,5 +1,6 @@
 from threading import Lock
 
+import matplotlib as mpl
 import numpy as np
 from matplotlib.figure import Figure
 
@@ -62,5 +63,14 @@ def save(fig, out, filename, synthetic):
         axis.spines[["right", "top"]].set_visible(False)
         axis.grid(axis="y", alpha=0.12)
         axis.set_axisbelow(True)
-    fig.savefig(out / (filename + ".png"), dpi=180)
-    fig.savefig(out / (filename + ".pdf"), dpi=300)
+    save_formats(fig, out, filename)
+
+
+FORMATS = ("png", "pdf", "svg")
+
+
+def save_formats(fig, out, filename):
+    """Use common format and font settings; caller holds plot_lock."""
+    with mpl.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42}):
+        for kind in FORMATS:
+            fig.savefig(out / f"{filename}.{kind}", dpi=180 if kind == "png" else 300)

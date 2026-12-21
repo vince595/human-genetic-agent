@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.5 — private research preview
+- Save matched-variant regional association plots with SMR/HEIDI and coloc posterior summaries.
+- Plot official gsMap spot-level spatial LDSC results with explicit orientation and spot-ID matching; export PNG, PDF and SVG for both new figures and the existing GWAS/cis-QTL plots.
+- Add local GMT enrichment and aggregate annotation QC, plus explicitly opt-in public NCBI human-gene and PubMed lookups.
+- Fix the runtime version label. One bundled Skill, three MCP tools and eighteen registered analysis actions. Unreviewed upstream agents, clinical guidance and perturbation design are not bundled.
+
 ## v0.2.4 — private research preview
 
 - Added official gsMap 1.73.8 as a local, opt-in integration for GWAS and spatial transcriptomics. No bgsmap or rare-variant burden support was added.

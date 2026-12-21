@@ -14,6 +14,7 @@ from .formats import exchange
 from .molecular import compare_tensor, single_cell
 from .plan import Study, Task, plan
 from .plots import draw
+from .regional_plot import draw_regional
 
 
 def digest(path):
@@ -143,7 +144,7 @@ def report(info, study, out):
         lines.append("")
     if info["notes"]:
         lines += ["## Interpretation", ""] + ["- " + note for note in info["notes"]]
-    for plot in ("gwas", "cis"):
+    for plot in ("gwas", "cis", "regional", "spatial_enrichment"):
         if (out / (plot + ".png")).exists():
             lines += ["", f"![{plot}]({plot}.png)"]
     lines += ["", "## Files", ""]
@@ -190,6 +191,24 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
                 result = compare_tensor(analysis_paths, qtl, stage)
             elif step == "single_cell":
                 result = single_cell(paths["h5ad"], study, stage)
+            elif step == "spatial_plot":
+                from .spatial_plot import plot_spatial
+
+                detail = plot_spatial(paths["spatial_results"], paths["spatial_coords"], stage,
+                                      score=study.spatial_score, orientation=study.spatial_orientation)
+                result = {key: val for key, val in detail.items() if key != "outputs"}
+            elif step == "gene_set_enrichment":
+                from .research import enrich
+
+                detail = enrich(paths["gene_list"], paths["gene_background"], paths["gmt"])
+                (stage / "gene_set_enrichment.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")
+                result = {"background_n": detail["background_n"], "query_n": detail["query_n"],
+                          "n_tested_sets": len(detail["tests"])}
+            elif step == "annotation_qc":
+                from .research import annotation_qc
+
+                result = annotation_qc(paths["annotated_json"], study.build)
+                (stage / "annotation_qc.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
             elif step == "align":
                 result = align(summary, qtl, stage)
             else:
@@ -198,6 +217,10 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
                     analysis_paths["dosage"] = stage / "dosage.tsv"
             info["metrics"][step] = result
         draw(summary, qtl, stage, study.synthetic)
+        if "smr" in public["steps"] or "coloc" in public["steps"]:
+            regional = draw_regional(stage, study.synthetic, feature=study.regional_feature)
+            if regional is not None:
+                info["metrics"]["regional_plot"] = regional
         if audit["inputs"] != {k: digest(p) for k, p in paths.items()}:
             raise RuntimeError("Inputs changed during analysis")
         info.update(

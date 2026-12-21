@@ -27,6 +27,9 @@ Task = Literal[
     "smr",
     "coloc",
     "single_cell",
+    "spatial_plot",
+    "gene_set_enrichment",
+    "annotation_qc",
 ]
 
 
@@ -60,6 +63,15 @@ class Study(BaseModel):
     cell_type_key: str | None = None
     counts_layer: str | None = None
     min_cells: int = Field(default=10, ge=1)
+    regional_feature: str | None = Field(default=None, max_length=160)
+    spatial_results: str | None = None
+    spatial_coords: str | None = None
+    spatial_score: Literal["p", "beta", "z"] = "p"
+    spatial_orientation: Literal["data", "image", "flip-x", "flip-both"] = "data"
+    gene_list: str | None = None
+    gene_background: str | None = None
+    gmt: str | None = None
+    annotated_json: str | None = None
 
 
 # Dependency order is also the execution order.
@@ -87,6 +99,9 @@ TASKS = {
     ),
     "sbayesr": ("GCTB SBayesR", ["gwas"], ["ldm", "ld_build", "ancestry", "ld_ancestry"]),
     "clawbio": ("ClawBio public GWAS lookup (network)", [], ["rsid"]),
+    "spatial_plot": ("Plot gsMap spatial LDSC results as PNG/PDF/SVG", [], ["spatial_results", "spatial_coords"]),
+    "gene_set_enrichment": ("Local GMT overrepresentation and BH", [], ["gene_list", "gene_background", "gmt"]),
+    "annotation_qc": ("Aggregate local pre-annotated Nirvana JSON", [], ["annotated_json", "build"]),
 }
 TOOLS = {
     "plink": "plink",
@@ -100,7 +115,8 @@ TOOLS = {
     "clawbio": "clawbio",
 }
 SUFFIXES = {"ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
-FILES = {"summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad"}
+FILES = {"summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
+         "spatial_results", "spatial_coords", "gene_list", "gene_background", "gmt", "annotated_json"}
 
 
 def executable(name: str) -> str | None:
@@ -143,7 +159,7 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     if "cis_qtl" in steps and not study.dosage and "plink" in allowed and "plink" not in steps:
         steps.insert(0, "plink")
     required = {key for step in steps for key in TASKS[step][2]}
-    if set(steps) - {"single_cell", "clawbio"}:
+    if set(steps) - {"single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"}:
         required.add("build")
     if "plink" in steps and not study.dosage:
         required.discard("dosage")
@@ -154,6 +170,9 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     for step, package in [("tensorqtl", "tensorqtl"), ("single_cell", "scanpy")]:
         if step in steps and not find_spec(package):
             errors.append(f"Missing Python package {package}")
+    if ("spatial_plot" in steps and study.spatial_coords and study.spatial_coords.lower().endswith(".h5ad")
+            and not find_spec("anndata")):
+        errors.append("Install HGA spatial extra for H5AD coordinates, or supply CSV/TSV.")
     if "single_cell" in steps and study.cell_type_key and not study.donor_key:
         errors.append("A cell type key requires a donor key")
     if "coloc" in steps and study.outcome_type == "quant" and not study.outcome_sd:

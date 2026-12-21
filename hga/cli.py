@@ -47,6 +47,31 @@ def main():
     spatial_actions.add_parser("check", help="Print the installed gsMap version")
     spatial_run = spatial_actions.add_parser("run", help="Pass explicit arguments to the upstream CLI")
     spatial_run.add_argument("gsmap_flags", nargs=argparse.REMAINDER)
+    region = commands.add_parser("plot-region", help="Replot SMR/coloc results to a separate local directory")
+    region.add_argument("--run-dir", type=Path, required=True)
+    region.add_argument("--out", type=Path, required=True)
+    region.add_argument("--feature")
+    space = commands.add_parser("plot-spatial", help="Plot an existing official gsMap 1.x spatial LDSC table")
+    space.add_argument("--results", type=Path, required=True)
+    space.add_argument("--coords", type=Path, required=True)
+    space.add_argument("--out", type=Path, required=True)
+    space.add_argument("--score", choices=("p", "beta", "z"), default="p")
+    space.add_argument("--orientation", choices=("data", "image", "flip-x", "flip-both"), default="data")
+    space.add_argument("--title", default="gsMap spatial enrichment")
+    space.add_argument("--allow-unmatched-results", action="store_true")
+    research = commands.add_parser("research", help="Local research helpers and explicit public NCBI lookups")
+    research_actions = research.add_subparsers(dest="research_action", required=True)
+    for action in ("gene", "literature"):
+        public = research_actions.add_parser(action)
+        public.add_argument("symbol")
+        public.add_argument("--allow-public-lookup", action="store_true")
+    enrich = research_actions.add_parser("enrich")
+    enrich.add_argument("--genes", type=Path, required=True)
+    enrich.add_argument("--background", type=Path, required=True)
+    enrich.add_argument("--gmt", type=Path, required=True)
+    annotation = research_actions.add_parser("annotation-qc")
+    annotation.add_argument("--json", type=Path, required=True)
+    annotation.add_argument("--build", choices=("GRCh37", "GRCh38"), required=True)
     args = parser.parse_args()
     root = args.root.resolve()
     try:
@@ -83,7 +108,38 @@ def main():
 
             build_mcp(root).run(transport="stdio")
             return 0
-        if args.command == "list":
+        if args.command == "plot-region":
+            from .regional_plot import draw_regional
+
+            original, destination = args.run_dir.resolve(), args.out.resolve()
+            if destination.is_relative_to(original):
+                raise ValueError("Use a separate output directory outside the original run.")
+            if destination.exists() and any(destination.iterdir()):
+                raise ValueError("Choose an empty output directory.")
+            metadata = original / "manifest.json"
+            synthetic = bool(json.loads(metadata.read_text(encoding="utf-8")).get("synthetic")) if metadata.is_file() else False
+            result = draw_regional(original, synthetic, args.feature, destination)
+            if result is None:
+                raise ValueError("No SMR or coloc result found in this HGA run directory.")
+        elif args.command == "plot-spatial":
+            from .spatial_plot import plot_spatial
+
+            if args.out.exists() and any(args.out.iterdir()):
+                raise ValueError("Choose an empty output directory.")
+            result = plot_spatial(args.results, args.coords, args.out, score=args.score,
+                                  orientation=args.orientation, title=args.title,
+                                  allow_unmatched_results=args.allow_unmatched_results)
+        elif args.command == "research":
+            from . import research as helper
+
+            if args.research_action in ("gene", "literature"):
+                db = "gene" if args.research_action == "gene" else "pubmed"
+                result = helper.lookup(args.symbol, db, args.allow_public_lookup)
+            elif args.research_action == "enrich":
+                result = helper.enrich(args.genes, args.background, args.gmt)
+            else:
+                result = helper.annotation_qc(args.json, args.build)
+        elif args.command == "list":
             result = catalog(root)
         elif args.command == "verify":
             result = verify(root, args.run_id)

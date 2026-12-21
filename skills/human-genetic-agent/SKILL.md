@@ -29,3 +29,7 @@ For unsupported analyses, name the missing method precisely. Never substitute a 
 ## Optional spatial GWAS
 
 Official gsMap is a separate local CLI integration, not an MCP task or a second bundled Skill. On x86-64 Linux, use `hga gsmap check` to verify the workspace environment, `hga gsmap install` only on explicit request, and `hga gsmap run -- quick_mode --help` for upstream options. Spatial inputs, GWAS and compatible references must be supplied by the user. Do not describe this as bgsmap or as rare-variant burden analysis.
+
+## Figures and research utilities
+
+Registered `smr`/`coloc` runs can produce regional comparisons; `spatial_plot` makes maps from existing official gsMap spatial LDSC output and declared coordinates. Confirm axis orientation against the reference image. Figures have PNG/PDF/SVG outputs. Use registered `gene_set_enrichment` or `annotation_qc` for local data; do not quote genotype records or gene hits if the user did not authorize their disclosure. For optional CLI NCBI lookup, first confirm that the exact input is a public human gene symbol and approved for external retrieval. Never use it to send patient or dataset identifiers. See docs/PLOTS-AND-RESEARCH.md.

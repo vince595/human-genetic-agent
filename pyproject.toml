@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "human-genetic-agent"
-version = "0.2.4"
+version = "0.2.5"
 description = "Auditable human statistical genetics workflows for human and agent callers"
 requires-python = ">=3.11"
 dependencies = [
@@ -17,6 +17,7 @@ server = ["mcp>=1.12,<2", "fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
 gwaslab = ["gwaslab-agent==5.0.1"]
 test = ["pytest>=8", "httpx>=0.27,<1"]
 singlecell = ["scanpy==1.13.1", "anndata==0.14.0"]
+spatial = ["anndata>=0.10,<1"]
 tensor = ["tensorqtl==1.0.10", "pandas-plink==2.3.2"]
 
 [project.scripts]

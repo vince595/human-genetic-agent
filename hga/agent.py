@@ -35,6 +35,9 @@ INTENTS = {
     "cojo": r"cojo|条件联合",
     "sbayesr": r"sbayesr|sbayes r",
     "clawbio": r"clawbio",
+    "spatial_plot": r"空间富集图|spatial.enrichment|plot.spatial",
+    "gene_set_enrichment": r"基因集富集|gene.set.enrichment",
+    "annotation_qc": r"nirvana|annotation.qc|注释质控",
 }
 
 
