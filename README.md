@@ -14,20 +14,34 @@ HGA runs **human statistical genetics studies** from a local workspace. Starting
 
 ## Choose an analysis
 
-The **28 registered study actions** below can be used in the study’s `tasks` list. Choose the branch that answers your question; there is no need to run all actions.
+Start with what you have: **individual-level data** enters through preparation and cohort association; **existing GWAS summaries** can go straight to post-GWAS analysis; **molecular phenotypes** enter through the parallel QTL branch. Cell and tissue analyses are a separate downstream option. The names in code are the **28 registered actions** you can select in the study’s `tasks` list.
 
-| Research task | Actions and methods | What you get |
-| --- | --- | --- |
-| Prepare GWAS and genotype data | `gwas`, `gwaslab`, `plink` | QC GWAS summaries, inspect Manhattan and Q–Q plots, export COJO-format statistics and optionally identify lead variants with GWASLab Agent. Convert PLINK BED/BIM/FAM to effect-allele dosages. |
-| Map molecular traits and harmonize evidence | `cis_qtl`, `tensorqtl`, `align`, `convert` | Fit covariate-adjusted nominal cis-QTLs and cross-check estimates with tensorQTL. Match variants, orient QTL effects to the GWAS allele and record exclusions. Export SMR query, coloc and tensorQTL inputs. |
-| Measure relatedness and estimate SNP heritability | `grm`, `greml` · **GCTA** | Build a genomic relationship matrix from cohort genotypes; fit quantitative-trait GREML with an optional covariate file and report the SNP heritability estimate and standard error. |
-| Resolve signals and estimate joint effects | `cojo` · **GCTA**; `sbayesr` · **GCTB** | COJO performs stepwise conditional and joint selection on GWAS summaries with matched LD. SBayesR estimates posterior SNP effects using GWAS summaries and a compatible GCTB LD matrix. |
-| Estimate genetic architecture from GWAS summaries | `ldsc` · **LDSC** | Estimate observed-scale SNP heritability for one trait or genetic correlation between two traits using munged genome-wide summaries, matched LD scores and regression weights. |
-| Compare GWAS and molecular signals at a locus | `smr`, `coloc` · **SMR/HEIDI, R coloc** | Build BESD from the aligned QTL table, test SMR association and HEIDI heterogeneity, or estimate H0–H4 posteriors with `coloc.abf`. Regional plots put both tracks on a shared position axis. Neither method proves mediation. |
-| Run cohort-scale association | `regenie`, `saige_gene` | Run two-step REGENIE for individual variants or supplied sets, or use a supplied sparse GRM and variant groups for SAIGE-GENE+. |
-| Annotate variants and test rare-variant sets | `vep`, `functional_masks`, `burden`, `rvtests` | Use offline VEP with optional LOFTEE or build masks from existing CSQ annotations. Test explicit sets with linear burden regression or carrier Fisher, or use RVTESTS for CMC, Zeggini, exactCMC, SKAT and SKAT-O. |
-| Analyze cells and spatial tissue | `single_cell`, `scdrs`, `spatial_plot` · **Scanpy, scDRS, gsMap** | QC single-cell counts and optionally aggregate by donor or donor × cell type; score cells and test groups against a supplied trait gene set; map existing gsMap spatial LDSC results onto tissue coordinates. |
-| Review gene and variant evidence | `gene_set_enrichment`, `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` | Test local GMT sets against a supplied background; summarize pre-annotated Nirvana JSON; align a short human sequence within one reference window; match biallelic SNVs to same-build ClinVar; optionally look up a public rsID. |
+### 1. Pre-GWAS · prepare genotypes, relatedness and variant sets
+
+- **Genotype conversion and relatedness:** PLINK (`plink`) converts BED/BIM/FAM to effect-allele dosages. GCTA (`grm`) builds a genomic relationship matrix from cohort genotypes for analyses such as GREML. SAIGE-GENE+ takes its own supplied sparse GRM.
+- **Variant annotation and masks:** Offline VEP with optional LOFTEE (`vep`) annotates variants. `functional_masks` uses VEP CSQ annotations, including those from an existing annotated VCF, to define sets such as high-confidence loss-of-function and missense.
+
+### 2. GWAS and cohort association · test variants or sets
+
+- **Single-variant association:** Two-step REGENIE (`regenie`) fits genome-wide predictors, then tests variants in the cohort. It can also use supplied set definitions and masks.
+- **Rare-variant sets:** SAIGE-GENE+ (`saige_gene`) performs group tests with a supplied sparse GRM. HGA’s `burden` runs linear burden regression or carrier Fisher tests. RVTESTS (`rvtests`) runs CMC, Zeggini, exactCMC, SKAT or SKAT-O on an indexed VCF.
+
+### 3. Molecular QTL · map signals and prepare the GWAS comparison
+
+- **Cis-QTL mapping:** `cis_qtl` fits covariate-adjusted nominal cis associations; `tensorqtl` cross-checks the estimates.
+- **GWAS–QTL harmonization:** `align` matches variants and orients QTL effects to the GWAS effect allele. `convert` prepares SMR query, coloc and tensorQTL input files. Use this branch when the research question links molecular regulation to a trait.
+
+### 4. Post-GWAS · check summaries, resolve signals and estimate architecture
+
+- **Summary QC and visualization:** `gwas` checks existing GWAS summaries, makes Manhattan and Q–Q plots and exports COJO-format statistics; GWASLab Agent (`gwaslab`) adds basic checks and a lead-variant table.
+- **Conditional signals and joint effects:** **GCTA-COJO** (`cojo`) uses GWAS summaries and matched LD to select conditionally associated signals. **GCTB-SBayesR** (`sbayesr`) uses GWAS summaries and a compatible GCTB LD matrix to estimate posterior SNP effects. The two methods answer different questions.
+- **SNP heritability and genetic correlation:** **GCTA-GREML** (`greml`) estimates SNP heritability and its standard error from a quantitative phenotype and an individual-level GRM; it does not require GWAS summaries. **LDSC** (`ldsc`) uses genome-wide munged summaries with matched LD scores and weights to estimate observed-scale SNP heritability or cross-trait genetic correlation.
+- **GWAS–QTL evidence at a locus:** `smr` builds BESD from the aligned QTL table and runs SMR/HEIDI; `coloc` runs R `coloc.abf` and returns H0–H4 posteriors. Regional plots align the two association tracks. Neither method proves mediation.
+
+### 5. Downstream context · cells, spatial tissue and research evidence
+
+- **Single-cell and spatial:** Scanpy (`single_cell`) checks counts and optionally aggregates by donor or donor × cell type. scDRS (`scdrs`) scores cells against supplied trait gene sets and optionally tests groups. `spatial_plot` maps existing gsMap spatial LDSC results onto tissue coordinates.
+- **Gene and variant evidence:** `gene_set_enrichment` tests local GMT sets against a supplied background; `annotation_qc` summarizes pre-annotated Nirvana JSON; `human_align` maps a short human fragment within a declared reference window; `clinvar_annotate` matches biallelic SNVs to same-build ClinVar; `clawbio` optionally looks up a public rsID.
 
 **Registered workflows and upstream tools are distinct.** Operators can pass explicit options to GCTA and **OSCA** with `hga native gcta -- …` and `hga native osca -- …`. For example, OSCA supports converting an expression matrix to BOD through its own CLI. HGA registers GRM, GREML and COJO for GCTA, and SBayesR for GCTB; other upstream methods are not registered HGA workflows. The separate `hga gsmap` launcher runs official GWAS-based gsMap 1.x on supported Linux systems. `spatial_plot` only needs existing outputs and coordinates.
 

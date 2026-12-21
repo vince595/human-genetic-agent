@@ -14,20 +14,34 @@ Human Genetic Agent（HGA）是面向人类统计遗传学的本地分析工具�
 
 ## 按研究问题选择功能
 
-下表涵盖 **28 项可登记的分析任务**。反引号中的名称可直接用于研究配置的 `tasks` 列表；按研究问题选用，不必依次执行。
+从手头的数据出发：**个体数据**走分析前准备和队列关联；**已有 GWAS 汇总统计量**可直接进入关联后分析；**分子表型**走并行的 QTL 分支，需要时再和 GWAS 汇合。还可以做细胞和组织空间分析。下列反引号中的名称涵盖 **28 项登记任务**，可按需填入研究配置的 `tasks`，不必全部运行。
 
-| 研究问题 | 任务与软件 | 能得到什么 |
-| --- | --- | --- |
-| 怎样准备基因型和 GWAS 数据？ | `gwas`、`gwaslab`、`plink` | 检查 GWAS 汇总统计量，绘制 Manhattan 图与 Q–Q 图，导出 COJO 格式；可用 GWASLab Agent 提取先导变异。将 PLINK BED/BIM/FAM 转换为效应等位基因剂量。 |
-| 哪些近端变异与分子表型相关？ | `cis_qtl`、`tensorqtl`、`align`、`convert` | 调整协变量后进行名义 cis-QTL 检验，用 tensorQTL 交叉核对估计值。统一 GWAS/QTL 效应等位基因，记录排除项，生成 SMR、coloc 和 tensorQTL 所需的输入。 |
-| 怎样估计个体间关系和 SNP 遗传力？ | `grm`、`greml` · **GCTA** | 从队列基因型构建基因组关系矩阵（GRM）；结合定量表型与可选协变量做 GREML，估计 SNP 遗传力及标准误。 |
-| 怎样区分条件关联信号或估计多 SNP 效应？ | `cojo` · **GCTA**；`sbayesr` · **GCTB** | COJO 结合 GWAS 汇总统计量与匹配的 LD，通过逐步条件与联合分析筛选信号；SBayesR 使用 GWAS 汇总统计量与兼容的 GCTB LD 矩阵估计 SNP 后验效应。 |
-| 只有全基因组 GWAS 汇总统计量，能估计什么？ | `ldsc` · **LDSC** | 使用整理后的全基因组汇总统计量、匹配的 LD 分数和回归权重，估计单性状观测尺度的 SNP 遗传力或两性状间的遗传相关。 |
-| 同一区域的分子和性状信号是否一致？ | `smr`、`coloc` · **SMR/HEIDI、R coloc** | 从对齐后的 QTL 表生成 BESD，进行 SMR 关联和 HEIDI 异质性检验，或按分子特征用 `coloc.abf` 计算 H0–H4 后验概率。区域对比图把 GWAS 与 QTL 放到同一坐标轴上；两种方法都不能单独证明中介作用。 |
-| 怎样开展队列关联分析？ | `regenie`、`saige_gene` | 用两步 REGENIE 检验单变异或已定义的集合，或提供稀疏 GRM 和变异分组运行 SAIGE-GENE+。 |
-| 怎样注释变异并检验罕见变异集合？ | `vep`、`functional_masks`、`burden`、`rvtests` | 运行离线 VEP（可选 LOFTEE），也可用已有 CSQ 注释建掩码。支持线性负荷回归、携带者 Fisher 检验，以及 RVTESTS 的 CMC、Zeggini、exactCMC、SKAT 和 SKAT-O。 |
-| 性状与哪些细胞或组织位置有关？ | `single_cell`、`scdrs`、`spatial_plot` · **Scanpy、scDRS、gsMap** | 对单细胞计数做质控，可按供体或“供体 × 细胞类型”聚合；使用给定的性状基因集计算评分并做分组分析；将已有 gsMap 空间 LDSC 结果映射到组织坐标。 |
-| 怎样整理基因集和变异证据？ | `gene_set_enrichment`、`annotation_qc`、`human_align`、`clinvar_annotate`、`clawbio` | 基于指定背景做本地 GMT 富集；汇总已注释的 Nirvana JSON；在指定人类参考窗口中比对短片段；将双等位 SNV 与同版本 ClinVar 精确匹配；可按需查询公开 rsID。 |
+### 1. Pre-GWAS：准备基因型、亲缘矩阵和变异集合
+
+- **基因型转换与亲缘关系：** PLINK（`plink`）将 BED/BIM/FAM 转成效应等位基因剂量。GCTA（`grm`）从队列基因型构建基因组关系矩阵，供 GREML 等分析使用。SAIGE-GENE+ 则需要单独提供稀疏 GRM。
+- **变异注释与建掩码：** 离线 VEP（`vep`，可选 LOFTEE）进行变异注释；`functional_masks` 可从 VEP 的 CSQ 注释或已有的注释 VCF 构建高置信功能缺失、错义等集合。
+
+### 2. GWAS 与队列关联：检验单变异或变异集合
+
+- **单变异关联：** REGENIE（`regenie`）先拟合全基因组预测模型，再做队列关联检验，也可按提供的集合定义与掩码做聚合检验。
+- **罕见变异聚合：** SAIGE-GENE+（`saige_gene`）使用提供的稀疏 GRM 做集合检验；HGA 的 `burden` 支持线性负荷回归和携带者 Fisher 检验；RVTESTS（`rvtests`）基于带索引的 VCF，支持 CMC、Zeggini、exactCMC、SKAT 和 SKAT-O。
+
+### 3. 分子 QTL：定位分子信号，与 GWAS 对齐
+
+- **顺式 QTL 定位：** `cis_qtl` 在调整协变量后做名义 cis-QTL 检验；`tensorqtl` 用于交叉核对估计值。
+- **GWAS–QTL 对齐与转换：** `align` 匹配变异并统一效应等位基因方向；`convert` 生成 SMR、coloc 和 tensorQTL 所需的输入。需要比较分子调控与性状关联时，在这里衔接两条分支。
+
+### 4. Post-GWAS：质控、信号解析与遗传结构
+
+- **汇总统计量质控与绘图：** `gwas` 检查已有的 GWAS 汇总统计量，绘制 Manhattan 图和 Q–Q 图，并导出 COJO 格式；GWASLab Agent（`gwaslab`）提供基础检查和先导变异表。
+- **条件信号与联合效应：** **GCTA-COJO**（`cojo`）用 GWAS 汇总统计量和匹配的 LD 参考筛选条件独立信号。**GCTB-SBayesR**（`sbayesr`）用 GWAS 汇总统计量和兼容的 GCTB LD 矩阵估计 SNP 后验效应。前者筛信号，后者估计多 SNP 模型下的效应。
+- **SNP 遗传力与遗传相关：** **GCTA-GREML**（`greml`）从个体水平 GRM 和定量表型估计 SNP 遗传力及标准误，不要求 GWAS 汇总统计量。**LDSC**（`ldsc`）用格式化的全基因组汇总统计量、匹配的 LD 分数和回归权重估计观测尺度 SNP 遗传力或两性状间的遗传相关。
+- **GWAS–QTL 区域证据：** `smr` 从对齐后的 QTL 表生成 BESD 并运行 SMR/HEIDI；`coloc` 运行 R 的 `coloc.abf`，输出 H0–H4 后验概率。区域对比图将两类关联信号画在同一位置轴上；两种方法都不能单独证明中介作用。
+
+### 5. 下游分析：单细胞、空间组学与科研证据
+
+- **单细胞和空间组织：** Scanpy（`single_cell`）做计数质控，可按供体或“供体 × 细胞类型”聚合；scDRS（`scdrs`）按给定的性状基因集评分，并可做分组分析；`spatial_plot` 将已有 gsMap 空间 LDSC 结果映射到组织坐标。
+- **基因和变异证据：** `gene_set_enrichment` 用指定背景做本地 GMT 富集；`annotation_qc` 汇总已有的 Nirvana 注释；`human_align` 在声明的人类参考窗口内比对短片段；`clinvar_annotate` 精确匹配同基因组版本的 ClinVar 双等位 SNV；`clawbio` 可按需查询公开 rsID。
 
 **登记任务与原软件命令有区别。** 本地操作者可用 `hga native gcta -- …`、`hga native osca -- …` 传入 GCTA 和 **OSCA** 的原生参数，例如用 OSCA 将表达矩阵转成 BOD。HGA 登记了 GCTA 的 GRM、GREML、COJO 和 GCTB 的 SBayesR；其他上游方法不等于已经封装的 HGA 工作流。`hga gsmap` 在受支持的 Linux 环境中运行官方 GWAS 版 gsMap 1.x；`spatial_plot` 只需已有结果和坐标。
 
