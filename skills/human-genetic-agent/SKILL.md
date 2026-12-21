@@ -37,3 +37,7 @@ Registered `smr`/`coloc` runs can produce regional comparisons; `spatial_plot` m
 ## Human reference and evidence lookup
 
 Use registered `human_align` for a local fragment mapped to an explicitly declared human reference window, and `clinvar_annotate` for local exact germline SNV evidence. Never paste raw human sequence, VCF or per-person variant output into a remote tool. `hga research cpic` is an optional catalogue index, not clinical guidance; explicit download only fetches a public workbook. Do not use these tools to infer clinical care or to design perturbations. See docs/HUMAN-REFERENCE.md.
+
+## Reference preparation
+
+Use `prepare_references` (MCP) or `hga refs` for task requirements, local discovery and approved public assets. In a host workflow send exact registered tasks when possible. Default is inspect only. Set `allow_public_download` only when the user explicitly requests network downloads and confirms a suitable budget. Never enter arbitrary URLs, send sample identifiers or replace ancestry/build-matched production LD with a tutorial fixture. Read docs/REFERENCE-MANAGER.md.

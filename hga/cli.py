@@ -33,6 +33,9 @@ def main():
         cmd = commands.add_parser(action)
         cmd.add_argument("study")
         cmd.add_argument("--tasks", choices=list(TASKS), nargs="+")
+        if action == "run":
+            cmd.add_argument("--prepare-references", action="store_true")
+            cmd.add_argument("--reference-budget-mib", type=int, default=512)
     commands.add_parser("mcp", help="MCP over stdio")
     api = commands.add_parser("api", help="Local HTTP API")
     api.add_argument("--port", type=int, default=8765)
@@ -88,9 +91,26 @@ def main():
     catalogue = pgx.add_mutually_exclusive_group(required=True)
     catalogue.add_argument("--pairs", type=Path, help="Local current CPIC gene-drug pairs workbook")
     catalogue.add_argument("--fetch-public", action="store_true", help="Download the public workbook with no patient data or search terms")
+    refs = commands.add_parser("refs", help="Inspect and optionally cache approved public references")
+    refs.add_argument("--study")
+    req = refs.add_mutually_exclusive_group()
+    req.add_argument("--question")
+    req.add_argument("--task", action="append", dest="reference_tasks")
+    refs.add_argument("--build", choices=("GRCh37", "GRCh38"))
+    refs.add_argument("--download", action="store_true")
+    refs.add_argument("--budget-mib", type=int, default=512)
     args = parser.parse_args()
     root = args.root.resolve()
     try:
+        if args.command == "refs":
+            from .references import reference_plan
+
+            result = reference_plan(root, study_id=args.study, question=args.question,
+                                    tasks=args.reference_tasks, build=args.build,
+                                    download=args.download, budget_mib=args.budget_mib)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            bad = {"download_failed", "invalid_cache", "over_budget"}
+            return 2 if any(row["status"] in bad for row in result["requirements"]) else 0
         if args.command == "gsmap":
             from .gsmap import dispatch
 
@@ -166,7 +186,18 @@ def main():
             else:
                 from .pgx_catalog import guideline_index
 
-                result = guideline_index(args.gene, args.drug, pairs=args.pairs, fetch_public=args.fetch_public)
+                if args.fetch_public:
+                    from .references import reference_plan
+
+                    root.mkdir(parents=True, exist_ok=True)
+                    lookup = reference_plan(root, tasks=["cpic_catalogue"], download=True)
+                    pair = lookup["requirements"][0]
+                    if not pair.get("path"):
+                        raise ValueError("CPIC catalogue preparation failed; inspect with hga refs --task cpic_catalogue.")
+                    result = guideline_index(args.gene, args.drug, pairs=root / pair["path"])
+                    result["reference_state"] = pair["status"]
+                else:
+                    result = guideline_index(args.gene, args.drug, pairs=args.pairs)
         elif args.command == "list":
             result = catalog(root)
         elif args.command == "verify":
@@ -177,6 +208,14 @@ def main():
         elif args.command == "ask":
             result = propose(root, args.study, args.question)
         else:
+            if args.command == "run" and args.prepare_references:
+                from .references import reference_plan
+
+                prep = reference_plan(root, study_id=args.study, tasks=args.tasks, download=True,
+                                      budget_mib=args.reference_budget_mib)
+                bad = {"download_failed", "invalid_cache", "over_budget", "ambiguous_local_reference"}
+                if any(row["status"] in bad for row in prep["requirements"]):
+                    raise ValueError("Reference preparation did not complete; inspect with hga refs --study.")
             result = act(root, args.study, args.tasks, args.command == "run")
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0 if result.get("ready", True) and result.get("verified", True) else 2

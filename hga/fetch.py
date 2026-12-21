@@ -39,8 +39,32 @@ def public_inputs(root, suite):
         for record in sources
         if suite == "full" or (suite == "pbmc") == record["name"].startswith("pbmc")
     ]
+    from .reference_cache import ReferenceCache
+    from .references import _public_asset, registry
+
+    root = root.resolve()
+    indexed = {row["filename"]: row for row in registry().values() if row["role"].startswith("bench_")}
     for record in required:
-        download(record["url"], record["sha256"], root / "bench-cache" / record["name"])
+        target = root / "bench-cache" / record["name"]
+        if not target.resolve().is_relative_to(root):
+            raise ValueError("Public benchmark cache resolves outside the workspace")
+        if not target.exists():
+            spec = indexed.get(record["name"])
+            if not spec or spec["sha256"] != record["sha256"]:
+                raise ValueError("Public benchmark file missing from the reference catalogue")
+            result = ReferenceCache(root).ensure(_public_asset(spec), download=True)
+            target.parent.mkdir(exist_ok=True, parents=True)
+            cached = Path(result["path"])
+            try:
+                target.hardlink_to(cached)
+            except OSError:
+                if not target.exists():
+                    with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+                        tmp = Path(stage) / target.name
+                        shutil.copyfile(cached, tmp)
+                        if not target.exists():
+                            tmp.replace(target)
+        download(record["url"], record["sha256"], target)
     return required
 
 

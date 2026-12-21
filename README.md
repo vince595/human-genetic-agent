@@ -2,13 +2,13 @@
 
 Auditable workflows for human statistical genetics. HGA checks study inputs, runs registered analyses and records which tools, files and parameters produced the results.
 
-**v0.2.6 · private research preview · not for clinical use**
+**v0.2.7 · private research preview · not for clinical use**
 
-[Download v0.2.6](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.6) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md) · [Plotting & integration coverage](docs/PLOTS-AND-RESEARCH.md) · [Human-reference tools](docs/HUMAN-REFERENCE.md)
+[Download v0.2.7](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.7) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md) · [Plotting & integration coverage](docs/PLOTS-AND-RESEARCH.md) · [Human-reference tools](docs/HUMAN-REFERENCE.md) · [Reference manager](docs/REFERENCE-MANAGER.md)
 
 ## Quick start
 
-Install Python **3.12** (recommended), download `HGA-0.2.6-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
+Install Python **3.12** (recommended), download `HGA-0.2.7-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
 
 ```sh
 python start.py
@@ -17,7 +17,7 @@ python start.py
 Use `py -3.12 start.py` on Windows or `python3.12 start.py` if your system does not provide a `python` command. The launcher creates an isolated environment and runs a **synthetic** example. It does not need R, Docker or a model API key. To install the CLI in an existing virtual environment, download the wheel instead:
 
 ```sh
-python -m pip install ./human_genetic_agent-0.2.6-py3-none-any.whl
+python -m pip install ./human_genetic_agent-0.2.7-py3-none-any.whl
 hga --root ./workspace demo
 hga --root ./workspace list
 ```
@@ -30,7 +30,7 @@ hga --root ./workspace list
 
 This table describes installation paths, not certification of every external tool on every platform. The full Docker/Compose benchmark has not yet been verified end to end. Follow the [platform commands](docs/INSTALL.md) for native Linux, WSL2, Docker and a separate Python 3.13 single-cell environment. HGA is not published on PyPI.
 
-## What v0.2.6 can do
+## What v0.2.7 can do
 
 | Workflow | Built-in actions | Scope |
 | --- | --- | --- |
@@ -48,11 +48,11 @@ This table describes installation paths, not certification of every external too
 
 In addition to the three registered GCTA workflows, Windows-hosted Linux smoke tests ran sparse GRM, quantitative fastGWA, bivariate GREML, HE regression and PCA. **Binary fastGWA-GLMM timed out and is not validated.** OSCA smoke tests produced BOD, ORM, OREML, MOA and MOMENT outputs (240 synthetic samples and 400 features). These are functional checks, not independent scientific validation. The [benchmark notes](docs/benchmark-v022.md) distinguish numeric comparisons, public-data smoke tests and work not yet done.
 
-## One Skill, three MCP tools, twenty analysis actions
+## One Skill, four MCP tools, twenty analysis actions
 
 - **CLI**: `hga` is the standalone program. Register a study, plan the steps, run them and verify the resulting manifest. The optional offline `hga ask` shortcut recognizes supported English and Chinese keywords; it is not an LLM.
 - **Agent Skill**: [`human-genetic-agent`](skills/human-genetic-agent/SKILL.md) is the single Skill shipped here. Install the complete Skill folder in a compatible host if you want its workflow guidance. The Skill does not install HGA or dependencies. The twenty actions in the table are **not** twenty individually installed Skills; GWASLab Agent and ClawBio are optional integrations, not bundled Skills.
-- **MCP**: the optional local stdio server exposes `list_studies`, `plan_study` and `run_study`. An MCP-compatible host provides the model and invokes registered operations. See the [installation guide](docs/INSTALL.md#agent-skill-mcp-and-http) for a configuration example.
+- **MCP**: the optional local stdio server exposes `list_studies`, `plan_study`, `prepare_references` and `run_study`. An MCP-compatible host provides the model and invokes registered operations. See the [installation guide](docs/INSTALL.md#agent-skill-mcp-and-http) for a configuration example.
 - **HTTP**: the optional local API exposes `/catalog`, `/plan` and `/run`. This release does not include a hosted service or multi-user data governance.
 
 ## Work with your own data

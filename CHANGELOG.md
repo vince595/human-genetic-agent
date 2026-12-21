@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.7 — private research preview
+- Added task-derived and bilingual keyword-based reference planning for all twenty registered workflows and selected standalone recipes.
+- Added declared-path checks, a workspace resource index, a checksum-verified local-first public asset cache, and read-only cache reuse during normal analysis.
+- Added `refs`, optional prefetch on `run`, and the `prepare_references` MCP tool. Public teaching examples are isolated from production LD; sensitive study inputs are never substituted or uploaded.
+
 ## v0.2.6 — private research preview
 - Added local short-fragment human reference-window alignment with Biopython; ambiguous alignments are not reported as unique.
 - Added exact `CHROM/POS/REF/ALT` ClinVar matching for biallelic human germline SNVs in matching declared reference builds. No genotypes or sample IDs in the evidence table.

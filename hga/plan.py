@@ -169,6 +169,11 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     steps = resolve_tasks(requested or study.tasks)
     if "cis_qtl" in steps and not study.dosage and "plink" in allowed and "plink" not in steps:
         steps.insert(0, "plink")
+    from .references import resolved_overrides
+
+    overrides = resolved_overrides(root, study, steps)
+    if overrides:
+        study = study.model_copy(update=overrides)
     required = {key for step in steps for key in TASKS[step][2]}
     if set(steps) - {"single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"}:
         required.add("build")

@@ -62,6 +62,8 @@ def main():
     def call(*parts):
         return subprocess.call([str(interpreter),"-I","-m","hga","--root",str(base/"results"),*parts])
 
+    if args[:1] == ["refs"]:
+        (base/"results").mkdir(exist_ok=True)
     if not args:
         args=["run","demo"] if (base/"results/studies/demo.json").exists() else ["demo"]
     if args in (["bench"],["bench","--suite","geuvadis"]):

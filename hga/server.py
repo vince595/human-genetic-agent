@@ -86,4 +86,22 @@ def build_mcp(root: Path):
         """Execute selected steps locally. Returns aggregate metrics, notes and a local report path."""
         return safe_call(root, Request(study=study, tasks=tasks), True)
 
+    @server.tool()
+    def prepare_references(study: str | None = None, question: str | None = None,
+                           tasks: list[str] | None = None, build: str | None = None,
+                           allow_public_download: bool = False, budget_mib: int = 512) -> dict[str, Any]:
+        """Inspect task resources. Enable approved public downloads only on explicit user request."""
+        from .references import reference_plan
+
+        try:
+            result = reference_plan(root, study_id=study, question=question, tasks=tasks,
+                                    build=build, download=allow_public_download, budget_mib=budget_mib)
+            for row in result["requirements"]:
+                row.pop("path", None)
+            for row in result["transfers"]:
+                row.pop("error", None)
+            return result
+        except (ValueError, OSError, RuntimeError):
+            return {"status": "rejected", "reason": "Check task, build, registered study, local index and download allowance."}
+
     return server
