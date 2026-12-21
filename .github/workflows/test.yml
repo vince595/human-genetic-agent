@@ -19,6 +19,17 @@ jobs:
       - run: python release.py
       - run: python -c "import zipfile,pathlib; zipfile.ZipFile(next(pathlib.Path('dist').glob('HGA-*.zip'))).extractall('unpacked')"
       - run: python unpacked/HGA/start.py
+      - name: Stage verified v0.2.4 distributables
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.4]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: hga-preview-v024-assets
+          path: |
+            dist/HGA-0.2.4-source.zip
+            dist/HGA-0.2.4-SHA256SUMS.txt
+            dist/human_genetic_agent-0.2.4-py3-none-any.whl
+          if-no-files-found: error
+          retention-days: 7
   gsmap:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -32,6 +43,22 @@ jobs:
       - run: python start.py gsmap install
       - run: python start.py gsmap check | grep -Fx 'gsMap version 1.73.8'
       - run: python start.py gsmap run -- quick_mode --help | grep -F -- '--sumstats_file'
+      - name: Verify upstream GWAS summary formatting on synthetic records
+        shell: bash
+        run: |
+          printf 'SNP\tA1\tA2\tBETA\tSE\tN\nrs1\tA\tC\t0.2\t0.1\t1000\nrs2\tG\tA\t-0.3\t0.1\t1000\nrs3\tA\tT\t0.4\t0.1\t1000\n' > smoke.tsv
+          python start.py gsmap run -- format_sumstats --sumstats smoke.tsv --out smoke
+          python - <<'PY'
+          import csv, gzip
+          with gzip.open("smoke.sumstats.gz", "rt") as handle:
+              reader = csv.DictReader(handle, delimiter="\t")
+              assert reader.fieldnames == ["SNP", "A1", "A2", "Z", "N"], reader.fieldnames
+              rows = {row["SNP"]: row for row in reader}
+          assert set(rows) == {"rs1", "rs2"}, rows
+          assert [float(rows[snp]["Z"]) for snp in ("rs1", "rs2")] == [2.0, -3.0], rows
+          assert all(float(row["N"]) == 1000 for row in rows.values()), rows
+          print("Synthetic upstream format_sumstats passed: two signed Z scores; palindromic SNP removed.")
+          PY
   public_data:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -42,3 +69,29 @@ jobs:
         with:
           python-version: "3.12"
       - run: python start.py full
+  publish_private_v024:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v0.2.4]') }}
+    needs: [core, gsmap]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hga-preview-v024-assets
+          path: dist
+      - name: Verify assets and publish private research preview
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          sha256sum --check HGA-0.2.4-SHA256SUMS.txt
+          gh release create v0.2.4 \
+            --target "$GITHUB_SHA" --prerelease --title "HGA v0.2.4 | Private Research Preview" \
+            --notes "Adds optional official gsMap 1.73.8 on Linux x86-64, isolated from the HGA core environment. Includes tested CPU installation and upstream synthetic GWAS summary formatting. No full tissue-level analysis is claimed. Existing bundled Skill and MCP tool counts are unchanged. See docs/INSTALL.md." \
+            HGA-0.2.4-source.zip HGA-0.2.4-SHA256SUMS.txt human_genetic_agent-0.2.4-py3-none-any.whl

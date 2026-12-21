@@ -4,7 +4,7 @@
 
 - Added official gsMap 1.73.8 as a local, opt-in integration for GWAS and spatial transcriptomics. No bgsmap or rare-variant burden support was added.
 - Added `hga gsmap install`, `hga gsmap check` and `hga gsmap run -- …` on Linux x86-64, including Windows via x86-64 WSL2. Uses a separate CPU environment and does not download reference data.
-- Added unit coverage for command forwarding and an Ubuntu upstream installation/CLI smoke job. No full spatial GWAS result is claimed by a CLI smoke test. The bundled Skill and registered MCP action counts are unchanged.
+- Added unit coverage for command forwarding and an Ubuntu upstream installation/CLI and synthetic summary-format check. No full spatial GWAS result is claimed by a CLI smoke test. The bundled Skill and registered MCP action counts are unchanged.
 
 ## v0.2.3 — private research preview
 
