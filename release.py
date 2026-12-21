@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 FILES = (
-    "README.md", "pyproject.toml", "start.py", "release.py", "requirements-linux.txt",
+    "README.md", "CHANGELOG.md", "pyproject.toml", "start.py", "release.py", "requirements-linux.txt",
     "Dockerfile", "Dockerfile.full", "Dockerfile.singlecell", "compose.yaml", ".dockerignore", ".gitignore",
     ".github/workflows/test.yml",
 )
@@ -55,7 +55,7 @@ def build(out):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(item.read_bytes())
         subprocess.run(
-            [sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation", "-w",
+            [sys.executable, "-m", "pip", "wheel", "--no-deps", "-w",
              str(stage), str(isolated)], check=True, cwd=isolated,
             env={**os.environ, "SOURCE_DATE_EPOCH": "1700000000"},
         )
