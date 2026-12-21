@@ -86,6 +86,41 @@ def _text(value):
     return str(value if value is not None else "NA").replace("\n", " ").replace("|", " / ")
 
 
+NOTES_ZH = {
+    "Numerical disagreement": "tensorQTL 数值不一致，请查看 tensorqtl.tsv。",
+    "The reported lead": "先导 eQTL 标准误差异超过 0.01%，请核查 SMR 版本和输入检验分布。",
+    "SMR association": "SMR 关联不能单独证明中介机制。检查 HEIDI 和 LD 假设。BESD 导入可能根据原始 P 值和正态分位数调整标准误。",
+    "coloc.abf": "coloc.abf 假设每个区域内每种性状至多有一个因果变异。",
+    "Partial database": "数据库覆盖不全。请查看 lookup/raw_results.json，缺失计数不能按零解释。",
+    "Some reported": "部分 P 值与正态 Wald 检验相差超过 10 倍。请检查 flags.tsv 和模型。",
+    "RVTESTS uses": "RVTESTS 使用队列 MAF 和区间定义。请在 rvtests.tsv、原始关联结果及 rv.log 中核查遗漏集合、警告和表型编码。",
+    "Inspect burden": "检查 burden.tsv 及 burden_variants.tsv 中的跳过原因、EA 频率、样本独立性及效应方向。",
+    "Unadjusted carrier": "携带者 Fisher 检验未调整协变量。请核查祖源、批次和零格。",
+    "BH covers": "BH 校正覆盖所有已检验的配对。特征层面的置换推断需要单独分析。",
+    "Allele alignment": "等位基因对齐本身不能证明共享因果变异或中介机制。",
+    "No interpretable": "没有可解释的配对，请检查标识符、等位基因和坐标。",
+    "Review LD": "解释前请核查 LD 参考人群与等位基因频率是否匹配。",
+    "Check independent": "解释后验估计前，请检查独立链和收敛情况。",
+}
+
+
+def _finding(task, result, zh):
+    if task in {"burden", "rvtests"}:
+        n, skipped, hits = (result[k] for k in ("tested_sets", "skipped_sets", "bh_lt_05"))
+        p = _text(result["min_p"])
+        if zh:
+            return f"共检验 {n} 个集合，跳过 {skipped} 个。最小名义 P 值为 {p}，其中 {hits} 个集合的 BH 校正值低于 0.05。"
+        return f"{n} sets were tested and {skipped} skipped. The smallest nominal P was {p}. {hits} sets had BH q below 0.05."
+    if task == "ldsc":
+        label, key, se = (("rg", "rg", "rg_se") if "rg" in result else ("h²", "observed_h2", "h2_se"))
+        return f"{label} = {result[key]:.5g} (SE {result[se]:.5g})"
+    if task == "scdrs":
+        cells, traits = result["cells"], result["traits"]
+        return (f"本次分析覆盖 {cells} 个细胞和 {traits} 项性状。" if zh
+                else f"The analysis scored {cells} cells across {traits} traits.")
+    return ""
+
+
 STYLE = """body{max-width:850px;margin:4% auto;padding:0 22px;font:16px/1.5 system-ui;color:#183349}
 h2{color:#076a66;border-top:2px solid #c2ddd9;padding-top:12px}img,table{width:100%}
 th{text-align:left}td{text-align:right}td,th{border-bottom:1px solid #dce6ef;padding:6px}
@@ -120,6 +155,8 @@ def report(info, study, out, audit):
             para(method)
         section(tr("Results", "结果"))
         for task, result in info["metrics"].items():
+            if finding := _finding(task, result, zh):
+                para(finding)
             md.extend([f"### {task}", "", tr("| Metric | Value |", "| 指标 | 数值 |"), "|---|---:|"])
             html.append(f"<h3>{escape(task)}</h3><table>")
             for key, value in result.items():
@@ -146,7 +183,7 @@ def report(info, study, out, audit):
             para(tr("Cell BH is per trait. Cells from the same donor are correlated.",
                     "按性状分别对细胞进行 BH 校正。来自同一供体的细胞并不独立。"))
         for note in info["notes"]:
-            para(note)
+            para(next((v for k, v in NOTES_ZH.items() if note.startswith(k)), note) if zh else note)
         section(tr("Reproducibility", "复现与校验"))
         versions = audit["versions"]
         para(f"HGA {versions['human-genetic-agent']} · Python {versions['python']} · {audit['started']}")

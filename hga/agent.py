@@ -55,7 +55,8 @@ def match_tasks(question: str) -> list[str]:
     """Use the same intent boundaries for resource planning and execution proposals."""
     if re.search(r"不做|不运行|不进行|不需要|不要|排除|without|exclude|don['’]t|\b(no|not|skip|avoid)\b", question):
         raise ValueError("Use positive task names or an explicit task list")
-    if (re.search(INTENTS["burden"], question) or re.search(INTENTS["rvtests"], question)) and re.search(
+    cohort = re.search(INTENTS["saige_gene"], question) or re.search(INTENTS["regenie"], question)
+    if not cohort and (re.search(INTENTS["burden"], question) or re.search(INTENTS["rvtests"], question)) and re.search(
         r"firth|logistic|逻辑回归|混合模型|mixed.model|(?<!un)weighted|加权", question
     ):
         raise ValueError("Requested burden method is unsupported")
@@ -97,6 +98,10 @@ def propose(root: Path, name: str, question: str):
             "No supported action recognized. Use 'hga list' to inspect available actions."
         )
     proposal = plan(root, name, tasks)[0]
+    if "regenie" in tasks and "skat" in question:
+        raise ValueError("Use registered SAIGE-GENE+ or RVTESTS for kernel tests")
+    if "regenie" in tasks and re.search(INTENTS["burden"], question) and not get_study(root, name).regenie_sets:
+        raise ValueError("REGENIE burden requires the registered set, annotation and mask files")
     if "ldsc" in tasks and re.search("遗传相关|genetic correlation|--rg", question):
         if not get_study(root, name).ldsc_other:
             raise ValueError("Genetic correlation needs ldsc_other")

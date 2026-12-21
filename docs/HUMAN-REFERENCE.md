@@ -1,5 +1,7 @@
 # Human reference tools
 
+[中文](HUMAN-REFERENCE.zh-CN.md) · [Home](../README.md)
+
 These tools are for research use. Do not upload participant FASTA/VCF files to third-party models. For work through MCP only authorize local files registered inside the workspace. HGA does not infer disease, therapy, dose, metabolizer status, or design genetic perturbations.
 
 ## Map a human short fragment inside one reference window

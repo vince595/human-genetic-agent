@@ -79,9 +79,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: python start.py full
+  native_release:
+    uses: ./.github/workflows/native.yml
   publish_private:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v') }}
-    needs: [core, gsmap]
+    needs: [core, gsmap, native_release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

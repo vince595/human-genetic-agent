@@ -1,5 +1,7 @@
 # HGA 参考资源管理器
 
+[English](REFERENCE-MANAGER.en.md) · [首页](README.zh-CN.md)
+
 ## 使用方法
 
 从解压目录运行；同一套分析尽量使用同一个 HGA 工作区。

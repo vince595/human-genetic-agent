@@ -56,7 +56,7 @@ def functional_masks(paths, study, binaries, out, commands):
     seen = set()
     with opener(source, "rt", encoding="utf8") as stream:
         fields = _header(stream)
-        required = {"Gene", "Consequence", "ALLELE_NUM"}
+        required = {"Gene", "Consequence", "ALLELE_NUM", "Allele"}
         if study.canonical_only:
             required.add("CANONICAL")
         if needs_hc:
@@ -82,6 +82,8 @@ def functional_masks(paths, study, binaries, out, commands):
                 annotation = dict(zip(fields, item.split("|"), strict=True))
                 if annotation["ALLELE_NUM"] != "1":
                     raise ValueError("Unexpected CSQ allele number")
+                if len(ref) == len(alt) == 1 and annotation["Allele"] != alt:
+                    raise ValueError("CSQ SNV allele differs from ALT")
                 gene = annotation["Gene"]
                 if not gene or (study.canonical_only and annotation["CANONICAL"] != "YES"):
                     continue

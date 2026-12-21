@@ -1,81 +1,103 @@
-# Human Genetic Agent (HGA)
+# Human Genetic Agent
 
-HGA runs local human statistical genetics workflows from registered study files. A CLI, MCP server and HTTP API share one planner. Each run records input hashes, tool versions, parameters and outputs for review.
+**HGA 1.0.0** · [简体中文](docs/README.zh-CN.md) · [Download](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0) · [Installation](docs/INSTALL.md) · [Validation](docs/VALIDATION.md)
 
-**v0.3.0 · private research preview · not for clinical use**
+[![Core checks](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml) [![Native pipelines](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml)
 
-[Download v0.3.0](https://github.com/vince595/human-genetic-agent/releases/tag/v0.3.0) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md) · [Plotting & integration coverage](docs/PLOTS-AND-RESEARCH.md) · [Human-reference tools](docs/HUMAN-REFERENCE.md) · [Reference manager](docs/REFERENCE-MANAGER.md)
+Run human statistical genetics workflows locally from the terminal or an AI assistant. Define a study once, check its inputs, then run the same registered analysis through the CLI, MCP or HTTP. Each completed run includes bilingual reports and a record of the data, tools and settings used.
 
-## Quick start
+**Research use only.** Keep participant data, logs, model files and small cell counts in an access-controlled workspace. HGA does not provide clinical interpretation.
 
-**New in v0.3.0** · [Rare variant burden tests](docs/BURDEN.md) from dosage matrices or indexed VCFs. Try both built-in models on 400 synthetic samples from the source directory.
+## Run your first study
 
-```sh
+Download `HGA-1.0.0-source.zip` from the release above, check its SHA-256, then extract it and open a terminal in `HGA/`. Use Python 3.12. On Windows, `py -3.12` can replace `python`.
+
+~~~sh
+python start.py --version
 python start.py demo --burden
+python start.py plan demo-burden-cc
 python start.py run demo-burden-cc
-```
+~~~
 
-The first command creates two studies and runs the quantitative example. The second runs a carrier test. Each should report two tested sets and one skipped set. To repeat the first analysis, run `python start.py run demo-burden`. Optional RVTESTS installation uses `python start.py fetch-tools --rvtests`.
+The launcher installs dependencies in a project-local environment on first use. No model key, Docker or R is needed for these commands. The example creates 400 fictional participants. The first run fits quantitative regression. The second tests carrier counts with Fisher’s exact test. Both should return **two tested sets and one skipped set**.
 
-### Standard GWAS and cis-QTL demo
+Look under `results/runs/<run-id>/`. Repeat the first analysis with `python start.py run demo-burden`. Running `python start.py` without arguments creates or reruns a separate GWAS and cis-QTL example.
 
-Install Python **3.12** (recommended), download `HGA-0.3.0-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
+## Choose a workflow
 
-```sh
-python start.py
-```
+| Research question | Registered actions | Main inputs and scope |
+| --- | --- | --- |
+| Do rare variants aggregate by gene? | `burden`, `rvtests` | Dosage and explicit memberships, or indexed VCF intervals. Linear, Fisher, CMC, Zeggini, exactCMC, SKAT and SKAT-O. |
+| Which variants qualify? | `vep`, `functional_masks` | Offline VEP and optional LOFTEE, or existing CSQ annotations. Build masks and pass them to burden regression. |
+| How do I model large or related cohorts? | `regenie`, `saige_gene` | REGENIE prediction and association, or SAIGE-GENE+ with a supplied sparse GRM and grouped variants. |
+| What do GWAS summaries tell us? | `gwas`, `gwaslab`, `ldsc` | QC, plots and COJO export. LDSC takes munged summaries and matched LD scores for h² or genetic correlation. |
+| Are molecular traits associated with nearby variants? | `plink`, `cis_qtl`, `tensorqtl`, `align`, `convert` | BED export, nominal cis tests, numerical cross-checks, allele alignment and interoperable tables. |
+| Do QTL and GWAS signals overlap? | `smr`, `coloc` | SMR/HEIDI, regional coloc.abf and evidence plots. Neither establishes mediation. |
+| What is the genetic architecture? | `grm`, `greml`, `cojo`, `sbayesr` | GCTA and GCTB using cohort genotypes or ancestry-matched LD resources. |
+| Which cells show disease relevance? | `single_cell`, `scdrs`, `spatial_plot` | Scanpy QC and pseudobulk, human scDRS scores and group tests, and plots of existing gsMap results. |
+| What evidence is available locally? | `gene_set_enrichment`, `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` | GMT enrichment, annotation counts, local reference alignment, ClinVar matching and optional public rsID lookup. |
 
-Use `py -3.12 start.py` on Windows or `python3.12 start.py` if your system does not provide a `python` command. The launcher creates an isolated environment and runs a **synthetic** example. It does not need R, Docker or a model API key. To install the CLI in an existing virtual environment, download the wheel instead:
+## Register, plan, run, verify
 
-```sh
-python -m pip install ./human_genetic_agent-0.3.0-py3-none-any.whl
-hga --root ./workspace demo
+Use `hga schema` to print the study JSON Schema for editors and local validation. The source launcher uses `results/`. An installed CLI uses the root specified **before** the subcommand. Do not mix the two roots inadvertently. Save this example as `workspace/studies/height.json`.
+
+~~~json
+{
+  "tasks": ["gwas"],
+  "build": "GRCh38",
+  "summary": "data/height.tsv"
+}
+~~~
+
+The summary needs `SNP CHR POS EA NEA EAF BETA SE P N`. Use one biallelic autosomal SNV per ID. Only provide effects on the declared EA scale. Study paths are relative to the workspace.
+
+~~~sh
 hga --root ./workspace list
-```
-
-| Platform | Getting started | Full genetics stack |
-| --- | --- | --- |
-| Linux x86-64 | Python 3.12; wheel or source bundle | Native pinned tools and R/coloc, or Docker Compose |
-| Windows x86-64 | PowerShell and Python 3.12; wheel or source bundle | WSL2 Linux x86-64 or Docker Desktop in Linux-container mode |
-| macOS Intel / Apple Silicon | Python 3.12; wheel or source bundle | Linux/amd64 Docker image; Apple Silicon requires x86-64 emulation. Prefer an x86-64 Linux host for large runs. |
-
-This table describes installation paths, not certification of every external tool on every platform. The full Docker/Compose benchmark has not yet been verified end to end. Follow the [platform commands](docs/INSTALL.md) for native Linux, WSL2, Docker and a separate Python 3.13 single-cell environment. HGA is not published on PyPI.
-
-## What v0.3.0 can do
-
-| Workflow | Built-in actions | Scope |
-| --- | --- | --- |
-| Rare variant burden | `burden`, `rvtests` | Explicit variant sets with covariate-adjusted quantitative regression or unadjusted carrier Fisher tests. Optional RVTESTS CMC, Zeggini and exactCMC on indexed VCF intervals. [Inputs and models](docs/BURDEN.md) |
-| GWAS and genotype preparation | `gwas`, `plink`, `gwaslab` | Summary QC, Manhattan/QQ plots, PLINK BED dosage export, COJO-format output; optional GWASLab Agent QC and marginal leads. PLINK 2 is also used by the benchmark. |
-| Molecular QTL and harmonization | `cis_qtl`, `tensorqtl`, `align`, `convert` | Covariate-adjusted nominal cis-QTL, independent tensorQTL cross-check, sample and allele alignment, and exports for tensorQTL, SMR and coloc. Pair-level BH is not eGene FDR. No automated liftover. |
-| Quantitative genetics | `grm`, `greml`, `cojo`, `sbayesr` | GCTA GRM, quantitative univariate GREML and COJO; GCTB SBayesR with matching LD. SBayesR smoke tests do not establish convergence or predictive utility. |
-| QTL–GWAS integration | `smr`, `coloc` | BESD generation, SMR/HEIDI, and R `coloc.abf`. HEIDI is not proof of causality; coloc uses a single causal variant per trait in the region. Use harmonized regional statistics, not COJO lead-only results or SBayesR posterior effects. |
-| Single-cell | `single_cell` | Scanpy/AnnData count QC and optional donor or donor-by-cell-type pseudobulk. Not a single-cell QTL mapper. |
-| Public variant lookup | `clawbio` | Optional public GWAS lookup. With explicit opt-in, only the registered public rsID is sent to the lookup service. |
-| Spatial GWAS | `hga gsmap install`, `hga gsmap check`, `hga gsmap run -- …` | Official gsMap 1.73.8 on Linux x86-64; optional, isolated CPU setup. User-supplied spatial, GWAS and reference inputs. Not bgsmap or a separate Skill/MCP action. |
-| Research utilities | `gene_set_enrichment`, `annotation_qc`; local `hga research` | Offline GMT enrichment and local pre-annotated JSON counts; public NCBI human-gene/PubMed search only with explicit opt-in. |
-| Figures | automatic regional plot; `spatial_plot` | GWAS/cis-QTL comparison with SMR/HEIDI and coloc evidence; official gsMap spatial LDSC maps. PNG, PDF and SVG. |
-| Human reference utilities | `human_align`, `clinvar_annotate`; local `hga research cpic` | Short fragment to human interval, exact local ClinVar join for biallelic SNVs, and public guideline links only. |
-| Direct upstream commands | `hga native gcta` and `hga native osca` | Pass official GCTA 1.95.4 and OSCA 1.22 flags directly. This interface does not add automated validation or an agent workflow for every flag. |
-
-In addition to the three registered GCTA workflows, Windows-hosted Linux smoke tests ran sparse GRM, quantitative fastGWA, bivariate GREML, HE regression and PCA. **Binary fastGWA-GLMM timed out and is not validated.** OSCA smoke tests produced BOD, ORM, OREML, MOA and MOMENT outputs (240 synthetic samples and 400 features). These are functional checks, not independent scientific validation. The [benchmark notes](docs/benchmark-v022.md) distinguish numeric comparisons, public-data smoke tests and work not yet done.
-
-## Connect an agent
-
-- **CLI**: `hga` is the standalone program. Register a study, plan the steps, run them and verify the resulting manifest. The optional offline `hga ask` shortcut recognizes supported English and Chinese keywords; it is not an LLM.
-- **Agent Skill**: [`human-genetic-agent`](skills/human-genetic-agent/SKILL.md) is the single Skill shipped here. Install the complete Skill folder in a compatible host if you want its workflow guidance. The Skill does not install HGA or dependencies. Run `hga list` for the live catalog of 22 actions. GWASLab Agent and ClawBio are optional integrations.
-- **MCP**: the optional local stdio server exposes `list_studies`, `plan_study`, `prepare_references` and `run_study`. An MCP-compatible host provides the model and invokes registered operations. See the [installation guide](docs/INSTALL.md#agent-skill-mcp-and-http) for a configuration example.
-- **HTTP**: the optional local API exposes `/catalog`, `/plan` and `/run`. This release does not include a hosted service or multi-user data governance.
-
-## Work with your own data
-
-Register `workspace/studies/<study-id>.json` and keep its inputs inside that workspace. To inspect a generated example and its execution contract:
-
-```sh
-hga --version
-hga --root ./workspace plan demo
-hga --root ./workspace run demo
+hga --root ./workspace refs --study height
+hga --root ./workspace plan height
+hga --root ./workspace run height
 hga --root ./workspace verify RUN_ID
-```
+~~~
 
-`verify` rechecks recorded inputs, tool entries and outputs. A failed run is not an analysis result. Before running on research data, check genome build, reference population, sample IDs, effect-allele definitions and licenses. Keep participant-level and unpublished research data outside this repository. No third-party binaries or datasets ship in the release; pinned fetch commands download authorized examples and tools separately. No open-source license is granted by this private preview.
+`plan` checks registration, paths and dependencies. Analysis-specific data checks run during execution. Replace `RUN_ID` with the returned identifier. `verify` detects drift in recorded inputs, programs, configuration and outputs. It does not establish scientific validity.
+
+## Connect an assistant
+
+The [Agent Skill](skills/human-genetic-agent/SKILL.md) teaches a host how to use HGA. Start the local stdio server with `python start.py mcp` or use the [MCP configuration](docs/INSTALL.md#agent-skill-mcp-and-http). `ask` is an offline keyword planner. It never executes an analysis.
+
+| MCP | CLI | Purpose |
+| --- | --- | --- |
+| `list_studies` | `list` | Inspect registered studies and actions |
+| `prepare_references` | `refs` | Locate references and optionally fetch approved assets |
+| `plan_study` | `plan` | Review dependencies and blockers |
+| `run_study` | `run` | Execute an authorized subset and return aggregate metrics |
+
+The local HTTP API exposes `/catalog`, `/plan` and `/run`. Keep it on loopback. Only the operator should configure executables and trusted resources. Treat data files as untrusted input. Review aggregate results before sharing them with a remote model.
+
+## Read a run
+
+~~~text
+runs/<study>-<id>/
+  report.md            report.zh-CN.md
+  report.html          report.zh-CN.html
+  manifest.json
+  *.tsv                *.log
+  *.png                *.svg                *.pdf
+~~~
+
+Open the HTML report locally alongside its figures. Each successful run contains Methods, Results, limitations, a file index and replay commands. Tables, figures and logs depend on the workflow. Keep the manifest with the outputs. Failed runs preserve diagnostics and should be excluded from interpretation.
+
+## Documentation
+
+| English | 简体中文 |
+| --- | --- |
+| [Installation and MCP](docs/INSTALL.md) | [安装与 MCP](docs/INSTALL.zh-CN.md) |
+| [Rare variants and SKAT-O](docs/BURDEN.en.md) | [罕见变异与 SKAT-O](docs/BURDEN.md) |
+| [REGENIE, SAIGE-GENE+, VEP and masks](docs/PIPELINES.md) | [队列关联、VEP 与掩码](docs/PIPELINES.zh-CN.md) |
+| [LDSC and scDRS](docs/SCORES.md) | [LDSC 与 scDRS](docs/SCORES.zh-CN.md) |
+| [Local reference catalog](docs/REFERENCE-MANAGER.en.md) | [参考资源管理](docs/REFERENCE-MANAGER.md) |
+| [Figures and enrichment](docs/PLOTS-AND-RESEARCH.md) | [图表与富集](docs/PLOTS-AND-RESEARCH.zh-CN.md) |
+| [Human reference tools](docs/HUMAN-REFERENCE.md) | [人类参考工具](docs/HUMAN-REFERENCE.zh-CN.md) |
+| [Validation and reproducibility](docs/VALIDATION.md) | [验证范围与复现](docs/VALIDATION.zh-CN.md) |
+
+HGA is distributed via private GitHub Releases. Third-party software, databases and their terms remain separate. No datasets, clinical services or third-party executables are bundled with the standard release.

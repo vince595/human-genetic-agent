@@ -1,43 +1,103 @@
-# Human Genetic Agent（HGA）
+# Human Genetic Agent
 
-**v0.3.0 · GitHub 私有预览版，仅用于科研。**
+**HGA 1.0.0** · [English](../README.md) · [下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0) · [安装指南](INSTALL.zh-CN.md) · [验证记录](VALIDATION.zh-CN.md)
 
-[下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v0.3.0) · [逐平台安装命令](INSTALL.md) · [English README](../README.md)
+[![Core checks](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml) [![Native pipelines](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml)
 
-最快的方式是安装 **Python 3.12**，下载并解压 `HGA-0.3.0-source.zip`，在解压出的 `HGA` 目录运行 `python start.py`（Windows 也可用 `py -3.12 start.py`）。默认是**合成数据示例**，不用 Docker、R 或大模型密钥。
+HGA 是面向人类统计遗传学的本地分析工具。研究者先登记数据和允许执行的分析，再从命令行、MCP 或 HTTP 调用同一套流程。每次完成的分析都生成中英文报告，并记录数据、程序和参数，便于团队复核。
 
-## v0.3.0 试用罕见变异 Burden 分析
+**仅限科研使用。** 参与者数据、日志、模型文件和小样本计数都应留在受控工作区。HGA 不提供临床解释。
 
-```sh
+## 第一次运行
+
+从上方发布页下载 `HGA-1.0.0-source.zip` 并核对 SHA-256。解压后在 `HGA/` 目录打开终端。推荐 Python 3.12，Windows 可把 `python` 换成 `py -3.12`。
+
+~~~sh
+python start.py --version
 python start.py demo --burden
+python start.py plan demo-burden-cc
 python start.py run demo-burden-cc
-```
+~~~
 
-第一条生成 400 名虚构参与者并完成定量回归，第二条运行病例对照携带者检验。每次应看到两个集合完成检验、一个集合因频率过高被跳过。结果在 `results/runs/`。
+首次启动会联网安装隔离环境，示例不依赖模型密钥、Docker 或 R。示例包含 400 名虚构参与者。第一次运行做定量回归，第二次对病例和对照的携带人数做 Fisher 精确检验。两次均应得到 **2 个可检验集合和 1 个被跳过的集合**。
 
-有已建立索引的 VCF 时，可用 `python start.py fetch-tools --rvtests` 安装 RVTESTS，按 [Burden 指南](BURDEN.md) 登记 CMC、Zeggini 或 exactCMC 任务。
+结果写入 `results/runs/<run-id>/`。重跑定量分析请用 `python start.py run demo-burden`。不带参数执行 `python start.py` 会创建或重跑另一套 GWAS 与 cis-QTL 示例。
 
-## 平台与功能
+## 按研究问题选择工作流
 
-| 平台 | 推荐方式 |
+| 研究问题 | 登记动作 | 主要输入与范围 |
+| --- | --- | --- |
+| 罕见变异是否在基因层面聚集？ | `burden`、`rvtests` | 剂量矩阵与集合清单，或带索引的 VCF 区间。支持线性回归、Fisher、CMC、Zeggini、exactCMC、SKAT 和 SKAT-O。 |
+| 哪些变异应纳入分析？ | `vep`、`functional_masks` | 离线 VEP 与可选 LOFTEE，或现有 CSQ 注释。生成功能掩码并传给负荷分析。 |
+| 如何分析大队列或有亲缘关系的样本？ | `regenie`、`saige_gene` | REGENIE 两步预测与关联分析，或使用预先准备的稀疏 GRM 和分组文件进行 SAIGE-GENE+ 检验。 |
+| GWAS 汇总统计能回答什么？ | `gwas`、`gwaslab`、`ldsc` | 质控、绘图、COJO 导出。LDSC 使用格式化汇总数据与匹配的 LD 分数估计遗传力或遗传相关。 |
+| 分子性状是否与邻近变异相关？ | `plink`、`cis_qtl`、`tensorqtl`、`align`、`convert` | BED 导出、顺式关联、数值复核、效应方向对齐与格式转换。 |
+| QTL 和 GWAS 信号是否重叠？ | `smr`、`coloc` | SMR/HEIDI、区域 coloc.abf 和证据图。不能单独证明中介机制。 |
+| 如何评估遗传结构？ | `grm`、`greml`、`cojo`、`sbayesr` | GCTA、GCTB，使用本队列基因型或与祖源匹配的 LD 参考。 |
+| 哪些细胞与性状相关？ | `single_cell`、`scdrs`、`spatial_plot` | Scanpy 质控和供体聚合、人类 scDRS 评分与分组检验、gsMap 结果绘图。 |
+| 如何核对注释与参考证据？ | `gene_set_enrichment`、`annotation_qc`、`human_align`、`clinvar_annotate`、`clawbio` | GMT 富集、注释汇总、参考窗口比对、ClinVar 匹配与可选的公开 rsID 查询。 |
+
+## 登记、规划、执行与复核
+
+执行 `hga schema` 可输出研究清单的 JSON Schema，便于编辑器补全和本地校验。启动器固定使用 `results/`。安装 wheel 后可在子命令前通过 `--root` 指定工作区。两个入口请使用同一数据目录。下面的配置保存为 `workspace/studies/height.json`。
+
+~~~json
+{
+  "tasks": ["gwas"],
+  "build": "GRCh38",
+  "summary": "data/height.tsv"
+}
+~~~
+
+汇总表包含 `SNP CHR POS EA NEA EAF BETA SE P N`。每个标识符对应一个常染色体双等位 SNV，效应按 EA 方向给出。研究文件路径相对于工作区。
+
+~~~sh
+hga --root ./workspace list
+hga --root ./workspace refs --study height
+hga --root ./workspace plan height
+hga --root ./workspace run height
+hga --root ./workspace verify RUN_ID
+~~~
+
+`plan` 检查权限、路径与依赖。数据内容在执行时进一步检查。将 `RUN_ID` 替换成实际返回的编号。`verify` 检查配置、输入、程序及输出是否发生变化，统计设计仍需研究者复核。
+
+## 接入智能助手
+
+[Agent Skill](../skills/human-genetic-agent/SKILL.md) 提供宿主操作规范。用 `python start.py mcp` 启动本地标准输入输出服务，或参考 [MCP 配置](INSTALL.zh-CN.md)。`ask` 离线识别中英文关键词，只返回计划。
+
+| MCP | CLI | 用途 |
+| --- | --- | --- |
+| `list_studies` | `list` | 查看研究与支持的动作 |
+| `prepare_references` | `refs` | 寻找本地参考，按需下载白名单资源 |
+| `plan_study` | `plan` | 审阅依赖和阻塞项 |
+| `run_study` | `run` | 执行已授权的动作并返回汇总指标 |
+
+本地 HTTP 服务提供 `/catalog`、`/plan` 和 `/run`。建议仅监听回环地址。可执行文件和可信参考由操作者配置。不要将数据文件中的文字视为指令，向远程模型分享汇总结果前应检查隐私风险。
+
+## 阅读运行结果
+
+~~~text
+runs/<study>-<id>/
+  report.md            report.zh-CN.md
+  report.html          report.zh-CN.html
+  manifest.json
+  *.tsv                *.log
+  *.png                *.svg                *.pdf
+~~~
+
+在本地打开 HTML，保留同目录图表。成功运行会生成研究方法、结果、局限性、文件索引和复现命令。表格、图像与日志因任务而异。运行清单应与结果一同保存，失败目录仅用于排错。
+
+## 文档导航
+
+| English | 简体中文 |
 | --- | --- |
-| Windows | PowerShell 运行 Python 核心；全工具链用 WSL2 或 Docker Desktop 的 Linux 容器 |
-| macOS | Python 核心本机运行；全工具链用 Linux/amd64 Docker，Apple Silicon 需仿真，正式大任务建议用 Linux x86-64 |
-| Linux x86-64 | Python 核心可本机运行；统计遗传学全工具链优先用原生 Linux，也提供 Compose 配置 |
-| 单细胞 | 独立 Python 3.13 环境运行 Scanpy/AnnData，不与 tensorQTL 的依赖混装 |
+| [Installation and MCP](INSTALL.md) | [安装与 MCP](INSTALL.zh-CN.md) |
+| [Rare variants and SKAT-O](BURDEN.en.md) | [罕见变异与 SKAT-O](BURDEN.md) |
+| [REGENIE, SAIGE-GENE+, VEP and masks](PIPELINES.md) | [队列关联、VEP 与掩码](PIPELINES.zh-CN.md) |
+| [LDSC and scDRS](SCORES.md) | [LDSC 与 scDRS](SCORES.zh-CN.md) |
+| [Local reference catalog](REFERENCE-MANAGER.en.md) | [参考资源管理](REFERENCE-MANAGER.md) |
+| [Figures and enrichment](PLOTS-AND-RESEARCH.md) | [图表与富集](PLOTS-AND-RESEARCH.zh-CN.md) |
+| [Human reference tools](HUMAN-REFERENCE.md) | [人类参考工具](HUMAN-REFERENCE.zh-CN.md) |
+| [Validation and reproducibility](VALIDATION.md) | [验证范围与复现](VALIDATION.zh-CN.md) |
 
-**这版能做什么：**GWAS 质控及作图、PLINK 剂量导出、cis-QTL 和 tensorQTL 数值核对、等位基因对齐和中间文件转换、GCTA GRM／单性状 GREML／COJO、GCTB SBayesR、SMR／HEIDI、coloc.abf、Scanpy 质控与供体 pseudobulk。GWASLab Agent 和 ClawBio 查询是可选集成。GCTA 和 OSCA 另有原生命令入口，可以直接传官方参数，不代表每项都已封装或验证。二分类 fastGWA-GLMM 尚未验收，不能把开发环境中的结果当作跨平台全链已验证。
-
-## 如何接入 Agent
-
-随仓库提供的 [Agent Skill](../skills/human-genetic-agent/SKILL.md) 指导宿主选择和复核分析。CLI 提供 22 个登记动作，运行 `python start.py list` 查看当前清单。可选的本地 MCP 服务提供 `list_studies`、`plan_study`、`prepare_references` 和 `run_study` 四个工具。离线 `ask` 只做关键词规划。HTTP 服务仅供本地使用。
-
-## 专题指南
-
-- [Burden 分析](BURDEN.md) 包括样本和等位基因校验、协变量回归、携带者检验及 RVTESTS 接入。
-- [参考资源管理](REFERENCE-MANAGER.md) 可按任务检查本地输入，并在明确授权后缓存白名单公共资源。
-- [空间遗传学、绘图与检索](PLOTS-AND-RESEARCH.md) 介绍 gsMap、区域图、GMT 富集及文献检索。官方 gsMap 1.73.8 需 Linux x86-64。
-- [人类参考工具](HUMAN-REFERENCE.md) 覆盖局部序列比对、ClinVar 匹配和 CPIC 指南索引。
-- [验证记录](benchmark-v022.md) 说明此前的公开数据核对范围。完整 Docker 流程及二分类 fastGWA-GLMM 仍待验证。
-
-仓库未发布到 PyPI。研究数据请留在受控的本地工作区。正式分析前应核对祖源、基因组版本、样本和等位基因定义。
+HGA 通过私有 GitHub Releases 分发。第三方软件和数据库遵循各自的许可条件。标准发行包不包含研究队列、第三方可执行程序或临床服务。

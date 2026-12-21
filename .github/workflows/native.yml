@@ -1,14 +1,7 @@
 name: Native pipeline checks
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    paths:
-      - "hga/annotations.py"
-      - "hga/cohort.py"
-      - "hga/population.py"
-      - "hga/pipeline_config.py"
-      - "tests/test_native_pipelines.py"
-      - ".github/workflows/native.yml"
 permissions:
   contents: read
 env:

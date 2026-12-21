@@ -1,4 +1,6 @@
-# Figures and research helpers · v0.2.6
+# Figures and research helpers
+
+[中文](PLOTS-AND-RESEARCH.zh-CN.md) · [Home](../README.md)
 
 ## SMR/coloc regional evidence
 
@@ -38,17 +40,3 @@ hga research annotation-qc --json upstream.json.gz --build GRCh38
 - Public lookup uses [NCBI E-utilities](https://eutilities.github.io/site/Reference_Guide/a_reference/). Confirm the single public gene symbol with the operator before calling. Never pass records, sample IDs, free text or sequences. The gene result matches an exact human symbol; PubMed search outputs public citations, not factual conclusions or exhaustive coverage.
 - Local GMT analysis runs one-sided hypergeometric overrepresentation with BH across tested sets. Provide the tested gene background, not all known genes by default. Inputs must use one canonical symbol system. As registered task `gene_set_enrichment`, declare `gene_list`, `gene_background` and `gmt`. Detailed hits stay in the local output report file; transports return aggregate counts.
 - As registered task `annotation_qc`, declare `annotated_json` and `build`. It summarizes annotation presence in previously produced Nirvana JSON, capped at 32 MiB decompressed, and never outputs genotypes or individual IDs. It does not run Nirvana, annotate a raw VCF or give clinical interpretation. Use the [upstream JSON schema](https://illumina.github.io/NirvanaDocumentation/introduction/parsing-json/) to confirm provenance and genome build.
-
-## Coverage versus reference agents
-
-| Reference | Present in HGA | Not integrated |
-| --- | --- | --- |
-| [GenomAgent](https://github.com/kimia-abedini/genomagent) | public human gene and chromosome lookup, bounded human-reference sequence mapping; existing opt-in public rsID lookup | multi-agent question answering, cross-database consensus, genome-wide alignment |
-| [GenoMAS](https://github.com/Liu-Hy/GenoMAS) | registered expression/QTL/Scanpy workflows | open-ended agent-generated code execution |
-| [ClawBio](https://github.com/ClawBio/ClawBio) | narrow opt-in public rsID query; existing PLINK/GCTA analysis tools | other upstream Skills and personalized drug guidance; HGA provides only a public CPIC catalogue index |
-| [NCBI GeneAgent](https://github.com/ncbi-nlp/GeneAgent) | local enrichment and public PubMed retrieval | full multi-database self-verifying LLM workflow |
-| [K-Dense Geneticist](https://github.com/K-Dense-AI/scientific-agents/blob/main/scientific-agents/geneticist/AGENTS.md) | HGA checks genome build, LD ancestry and harmonization; use QC/checks before interpretation | general expert persona, sequencing-artifact audit and clinical classification |
-| [Nirvana](https://github.com/Illumina/Nirvana) | local annotation-QC intake; separate ClinVar evidence matching for raw human SNV VCF | Nirvana executable or full functional variant-effect prediction |
-| BioDiscoveryAgent | no perturbation design | not included |
-
-HGA ships one Skill and three MCP tools. The research command does not install arbitrary upstream agents or send local input files to an external LLM or service.

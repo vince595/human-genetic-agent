@@ -18,6 +18,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="Generate and run synthetic studies")
     demo.add_argument("--burden", action="store_true", help="Create both burden examples and run linear")
+    commands.add_parser("schema", help="Print the JSON Schema for registered study files")
     commands.add_parser("list", help="List studies and actions")
     fetch = commands.add_parser(
         "fetch-tools", help="Install checksum-pinned PLINK binaries in this environment"
@@ -208,6 +209,10 @@ def main():
                     result["reference_state"] = pair["status"]
                 else:
                     result = guideline_index(args.gene, args.drug, pairs=args.pairs)
+        elif args.command == "schema":
+            from .plan import Study
+
+            result = Study.model_json_schema()
         elif args.command == "list":
             result = catalog(root)
         elif args.command == "verify":

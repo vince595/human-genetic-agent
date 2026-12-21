@@ -62,7 +62,7 @@ def test_annotation_to_burden_and_reports(tmp_path):
 
 
 @pytest.mark.parametrize("before,after", [
-    ("|LoF|", "|Other|"), ("|1|YES", "|2|YES"), ("\t100\t", "\t200\t"),
+    ("CSQ=A|", "CSQ=T|"), ("|LoF|", "|Other|"), ("|1|YES", "|2|YES"), ("\t100\t", "\t200\t"),
     ("\tG\tA\t", "\tA\tG\t"), ("\tG\tA\t", "\tG\tA,C\t"), ("v1", "v0"),
 ])
 def test_reject_bad_annotation(tmp_path, before, after):
