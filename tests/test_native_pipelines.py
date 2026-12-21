@@ -31,6 +31,23 @@ def test_regenie(tmp_path):
     result = analyze(tmp_path, "regenie", bfile="demo-data/cohort", association_pheno="phenotypes.tsv",
                      outcome_type="quant", regenie_block=100)
     assert result["tested"] == 1000
+    (tmp_path / "sets.list").write_text("TEST1 1 10000 sim0,sim1,sim2\n")
+    (tmp_path / "annotations.txt").write_text("".join(f"sim{i} TEST1 missense\n" for i in range(3)))
+    (tmp_path / "masks.txt").write_text("M1 missense\n")
+    result = analyze(tmp_path, "regenie", bfile="demo-data/cohort", association_pheno="phenotypes.tsv",
+                     outcome_type="quant", regenie_block=100, regenie_sets="sets.list",
+                     regenie_annotations="annotations.txt", regenie_masks="masks.txt", set_max_maf=0.5)
+    assert result["mode"] == "set" and result["tested"] == 1
+
+
+def test_vep():
+    root = Path(os.environ["HGA_VEP_CACHE"])
+    (root / "query.vcf").write_text(
+        "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+        "21\t25585733\trs142513484\tC\tT\t.\tPASS\t.\n"
+    )
+    result = analyze(root, "vep", input_vcf="query.vcf", vep_cache_version=84)
+    assert result["annotated_records"] == 1
 
 
 def test_ldsc(tmp_path):

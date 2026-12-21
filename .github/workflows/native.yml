@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "hga/annotations.py"
       - "hga/cohort.py"
       - "hga/population.py"
       - "hga/pipeline_config.py"
@@ -58,6 +59,38 @@ jobs:
       - run: |
           python -m pip install '.[test]' 'numpy<2' 'pandas<3' 'anndata==0.11.4' 'scanpy==1.11.5' 'scdrs==1.0.2'
           python -m pytest -q tests/test_native_pipelines.py::test_scdrs
+  annotation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[test]"
+      - name: Offline VEP with the Ensembl test cache
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/annotation"
+          prefix=homo_sapiens/84_GRCh38
+          mkdir -p "$root/$prefix/21"
+          base=https://raw.githubusercontent.com/Ensembl/ensembl-vep/2beada0d57ca6234f467b14a6c60280f4a082717/t/testdata/cache
+          for file in info.txt 21/25000001-26000000{,_reg,_var}.gz; do
+            curl -fsSL --retry 3 "$base/$prefix/$file" -o "$root/$prefix/$file"
+          done
+          export VEP_IMAGE=ensemblorg/ensembl-vep@sha256:b156136b0c80cbc244512156d65047f49f1bab416cd3ba3b23812774909ca3b9
+          docker pull "$VEP_IMAGE"
+          cat > "$root/run-vep" <<'EOF'
+          #!/bin/bash
+          set -eu
+          root="$HGA_VEP_CACHE"
+          exec docker run --rm --network none -v "$root:$root" -w "$PWD" --user "$(id -u):$(id -g)" -e HOME=/tmp --entrypoint vep "$VEP_IMAGE" "$@"
+          EOF
+          chmod +x "$root/run-vep"
+          HGA_VEP_CACHE="$root" HGA_VEP="$root/run-vep" python -m pytest -q tests/test_native_pipelines.py::test_vep || \
+            { tail -n 35 "$root"/runs/*/vep_process.log; exit 1; }
   mixed_model:
     runs-on: ubuntu-latest
     timeout-minutes: 20
