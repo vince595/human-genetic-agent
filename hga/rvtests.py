@@ -13,6 +13,8 @@ from .backends import execute
 from .burden import _sample_table
 
 OUTPUTS = {
+    "skat": ("rv.Skat.assoc", "Pvalue"),
+    "skato": ("rv.SkatO.assoc", "Pvalue"),
     "cmc": ("rv.CMC.assoc", "Pvalue"),
     "zeggini": ("rv.Zeggini.assoc", "Pvalue"),
     "exactCMC": ("rv.CMCFisherExact.assoc", "PvalueTwoSide"),
@@ -75,6 +77,13 @@ def _summarize(out, study, groups, n):
     if ((counts[:, 2] == 0) & p.notna()).any():
         raise ValueError("RVTESTS reported a P value without polymorphic variants")
     result = raw[["Range", "N_INFORMATIVE", "NumVar", "NumPolyVar"]].copy()
+    if study.rvtests_test in ("skat", "skato"):
+        for column in (["Q", "rho"] if study.rvtests_test == "skato" else ["Q"]):
+            values = pd.to_numeric(raw[column].replace("NA", np.nan), errors="raise")
+            valid = values[p.notna()]
+            if not np.isfinite(valid).all() or (valid < 0).any() or (column == "rho" and (valid > 1).any()):
+                raise ValueError("Invalid RVTESTS kernel statistics")
+            result[column] = values
     result["P"] = p
     result = result.set_index("Range").reindex(list(groups)).rename_axis("SET")
     result["STATUS"] = np.select(
@@ -106,7 +115,8 @@ def run_rvtests(paths, study, binary, out: Path, commands):
     ped = pd.DataFrame({"FID": samples, "IID": samples, "PAT": 0, "MAT": 0, "SEX": 0, "Y": y})
     command = [
         binary, "--noweb", "--inVcf", str(vcf), "--pheno", "rv.ped",
-        "--setFile", "rv.set", "--burden", study.rvtests_test,
+        "--setFile", "rv.set",
+        "--kernel" if study.rvtests_test in ("skat", "skato") else "--burden", study.rvtests_test,
         "--freqUpper", str(study.rvtests_max_maf), "--impute", "drop", "--out", "rv",
     ]
     if study.outcome_type == "quant":

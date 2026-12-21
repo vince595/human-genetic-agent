@@ -95,7 +95,8 @@ def test_real_rvtests(tmp_path):
     native = run(tmp_path, "demo-burden-cc")
     gold = pd.read_csv((tmp_path / native["report"]).with_name("burden.tsv"), sep="\t").set_index("SET")
     for method, outcome in [("exactCMC", "cc"), ("cmc", "cc"), ("zeggini", "cc"),
-                            ("cmc", "quant"), ("zeggini", "quant")]:
+                            ("cmc", "quant"), ("zeggini", "quant"),
+                            ("skat", "cc"), ("skat", "quant"), ("skato", "cc"), ("skato", "quant")]:
         register(tmp_path, method, outcome)
         info = run(tmp_path, "rv")
         assert verify(tmp_path, info["run_id"])["verified"]

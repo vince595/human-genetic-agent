@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install ".[server,test,spatial,alignment,pgxindex]"
       - run: python -m pytest -q tests
-      - name: Check five RVTESTS models on an indexed synthetic VCF
+      - name: Check nine RVTESTS combinations on an indexed synthetic VCF
         if: matrix.os == 'ubuntu-latest'
         env:
           HGA_RVTESTS_INTEGRATION: "1"
@@ -33,7 +33,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && contains(github.event.head_commit.message, '[release v')
         uses: actions/upload-artifact@v4
         with:
-          name: hga-preview-assets
+          name: hga-release-assets
           path: |
             dist/HGA-*-source.zip
             dist/HGA-*-SHA256SUMS.txt
@@ -92,9 +92,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: hga-preview-assets
+          name: hga-release-assets
           path: dist
-      - name: Verify assets and publish private research preview
+      - name: Verify assets and publish private release
         working-directory: dist
         shell: bash
         env:
@@ -110,6 +110,6 @@ jobs:
           awk -v tag="v$version" '/^## / {show=($2==tag); next} show {print}' ../CHANGELOG.md > notes.md
           test -s notes.md
           gh release create "v$version" \
-            --target "$GITHUB_SHA" --prerelease --title "HGA v$version | Private Research Preview" \
+            --target "$GITHUB_SHA" --title "Human Genetic Agent v$version" \
             --notes-file notes.md \
             "HGA-$version-source.zip" "HGA-$version-SHA256SUMS.txt" "human_genetic_agent-$version-py3-none-any.whl"

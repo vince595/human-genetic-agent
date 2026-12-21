@@ -13,7 +13,9 @@ from .backends import run_backend
 from .formats import exchange
 from .molecular import compare_tensor, single_cell
 from .plan import Study, Task, plan
+from .reporting import report
 from .plots import draw
+from .pipeline_config import PIPELINES
 from .regional_plot import draw_regional
 
 
@@ -136,40 +138,6 @@ def review(metrics):
     return notes
 
 
-def report(info, study, out):
-    build = (
-        study.qtl_build
-        if info["steps"] == ["cis_qtl"]
-        else study.build or "No reference build specified"
-    )
-    lines = [
-        f"# HGA · {info['study']}",
-        "",
-        f"{'Synthetic example · ' if study.synthetic else ''}{build} · {info['run_id']}",
-        "",
-    ]
-    if "cis_qtl" in info["metrics"]:
-        lines += [f"cis-QTL · additive OLS · TSS ±{study.window_bp:,} bp · two-sided t test", ""]
-    for task, result in info["metrics"].items():
-        lines += [f"## {task}", "", "| Metric | Value |", "|---|---:|"]
-        for key, value in result.items():
-            label = f"{value:.6g}" if isinstance(value, float) else str(value)
-            if value is None:
-                label = "unresolved"
-            lines.append(f"| {key} | {label} |")
-        lines.append("")
-    if info["notes"]:
-        lines += ["## Interpretation", ""] + ["- " + note for note in info["notes"]]
-    for plot in ("gwas", "cis", "regional", "spatial_enrichment"):
-        if (out / (plot + ".png")).exists():
-            lines += ["", f"![{plot}]({plot}.png)"]
-    lines += ["", "## Files", ""]
-    for path in sorted(out.iterdir()):
-        lines.append(f"- [{path.name}]({path.name})")
-    lines += ["- [Run manifest](manifest.json)", ""]
-    (out / "report.md").write_text("\n".join(lines), encoding="utf-8")
-
-
 def run(root: Path, name: str, requested: list[Task] | None = None):
     root = root.resolve()
     public, study, paths, binaries = plan(root, name, requested)
@@ -197,7 +165,17 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
         summary = qtl = None
         analysis_paths = paths.copy()
         for step in public["steps"]:
-            if step == "gwas":
+            if step in PIPELINES:
+                from .annotations import functional_masks, vep
+                from .cohort import regenie, saige_gene
+                from .population import ldsc, scdrs
+
+                actions = {f.__name__: f for f in (vep, functional_masks, regenie, saige_gene, ldsc, scdrs)}
+                result = actions[step](analysis_paths, study, binaries, stage, commands)
+                if step == "functional_masks":
+                    analysis_paths["variant_sets"] = stage / "variant_sets.tsv"
+                    analysis_paths["mask_members"] = stage / "mask_members.tsv"
+            elif step == "gwas":
                 summary, result = gwas(paths["summary"], stage)
             elif step == "rvtests":
                 from .rvtests import run_rvtests
@@ -262,7 +240,7 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
         info.update(
             status="completed", notes=review(info["metrics"]), report=f"runs/{run_id}/report.md"
         )
-        report(info, study, stage)
+        report(info, study, stage, audit)
         audit["outputs"] = {
             p.relative_to(stage).as_posix(): digest(p)
             for p in stage.rglob("*")

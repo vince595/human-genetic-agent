@@ -7,12 +7,15 @@ from pathlib import Path
 from .reference_cache import PublicAsset, ReferenceCache
 import hashlib
 
+from .pipeline_config import RESOURCES
+
 POLICY = {
+    **{key: ("study", desc) for key, desc in RESOURCES.items()},
     "summary": ("study", "GWAS summary with SNP, CHR, POS, EA, NEA, EAF, BETA, SE, P, N"),
     "dosage": ("study", "Effect-allele dosage with sample IDs; registered PLINK can generate this"),
     "rvtests_vcf": ("study", "QCed BGZF .vcf.gz with adjacent Tabix .tbi"),
     "rvtests_sets": ("study", "RVTESTS set names and chrom:start-end intervals"),
-    "rvtests_test": ("parameter", "cmc, zeggini or exactCMC"),
+    "rvtests_test": ("parameter", "cmc, zeggini, exactCMC, skat or skato"),
     "variant_sets": ("study", "Prespecified SET, SNP, EA, NEA membership table"),
     "burden_pheno": ("study", "One phenotype with IID and Y, matched to genotype samples"),
     "burden_model": ("parameter", "linear for quantitative Y or fisher for unadjusted 0/1 status"),
@@ -215,7 +218,7 @@ def resolved_overrides(root, study, steps, rows=None):
         if val:
             chosen["gmt"] = val
     # These can only be local references selected by the operator. Do not substitute public teaching panels.
-    if steps & {"smr", "cojo", "sbayesr"} and study.build and study.ancestry and not steps & {"plink", "grm", "greml"}:
+    if steps & {"smr", "cojo", "sbayesr"} and study.build and study.ancestry and not steps & {"plink", "grm", "greml", "regenie", "saige_gene"}:
         if "sbayesr" in steps and not study.ldm and not study.bfile:
             ldm, _ = _index_match(root, "gctb_ldm", study.build, study.ancestry, (".info", ".bin"))
             if ldm and ldm.endswith((".full", ".band", ".shrunk", ".sparse")):
@@ -332,15 +335,8 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
         return "verified_cache", Path(result["path"]).resolve().relative_to(root).as_posix()
 
     overrides = resolved_overrides(root, study, steps, rows)
-    required = {}
-    for step in steps:
-        for key in TASKS[step][2]:
-            required.setdefault(key, []).append(step)
-    for step in ("cis_qtl", "burden", "rvtests"):
-        if step in steps and study.covariates:
-            required.setdefault("covariates", []).append(step)
-    if "greml" in steps and study.qcovar:
-        required.setdefault("qcovar", []).append("greml")
+    from .pipeline_config import requirements as input_requirements
+    required = input_requirements(study, steps, TASKS)
     if "plink" in steps and "dosage" in required and not study.dosage:
         required.pop("dosage")
     if "sbayesr" in steps and not (study.ldm or overrides.get("ldm")) and (study.bfile or overrides.get("bfile")):
@@ -349,7 +345,7 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
     for key, used in required.items():
         value = getattr(study, key)
         if key == "bfile":
-            role = "study" if set(used) & {"plink", "grm", "greml"} else "curated"
+            role = "study" if set(used) & {"plink", "grm", "greml", "regenie", "saige_gene"} else "curated"
             desc = "Matching study cohort or ancestry/build-matched LD: same .bed/.bim/.fam prefix"
         else:
             role, desc = POLICY.get(key, ("parameter", key))
@@ -404,7 +400,7 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
                                  "status": status, "path": path, "official_source": row["url"], "bytes": row.get("size_bytes"), "asset_build": row.get("build"),
                                  "asset_ancestry": row.get("ancestry"), "scope": row.get("scope")})
 
-    if steps and set(steps) - {"single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"} and not build:
+    if steps and set(steps) - {"scdrs", "single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"} and not build:
         requirements.append({"input": "build", "kind": "parameter", "status": "parameter_required", "description": "Declare GRCh37 or GRCh38"})
     if set(steps) & {"cojo", "smr", "sbayesr"}:
         for key in ("ancestry", "ld_build", "ld_ancestry"):

@@ -20,7 +20,13 @@ def catalog(root: Path):
 
 # Offline conversational shortcut. Complex requests can be planned by a host model via MCP.
 INTENTS = {
-    "rvtests": r"rvtests?|exactcmc|zeggini|(?<![a-z])cmc(?![a-z])",
+    "regenie": r"regenie",
+    "saige_gene": r"saige(?:[ _-]?gene\+?)?",
+    "vep": r"(?<![a-z])vep(?![a-z])|loftee",
+    "functional_masks": r"functional[ _-]?masks?|功能掩码|功能掩膜",
+    "ldsc": r"ldsc|ld[ -]?score regression|遗传相关",
+    "scdrs": r"scdrs|单细胞疾病相关",
+    "rvtests": r"rvtests?|skat(?:[-_ ]?o)?|exactcmc|zeggini|(?<![a-z])cmc(?![a-z])",
     "burden": r"burden|(?:基因|变异)?负荷(?:分析|检验|测试)?|罕见变异聚合",
     "plink": r"plink(?!2)",
     "convert": r"格式转换|convert",
@@ -50,7 +56,7 @@ def match_tasks(question: str) -> list[str]:
     if re.search(r"不做|不运行|不进行|不需要|不要|排除|without|exclude|don['’]t|\b(no|not|skip|avoid)\b", question):
         raise ValueError("Use positive task names or an explicit task list")
     if (re.search(INTENTS["burden"], question) or re.search(INTENTS["rvtests"], question)) and re.search(
-        r"skat|firth|logistic|逻辑回归|混合模型|mixed.model|(?<!un)weighted|加权", question
+        r"firth|logistic|逻辑回归|混合模型|mixed.model|(?<!un)weighted|加权", question
     ):
         raise ValueError("Requested burden method is unsupported")
     # Keep human sequence alignment distinct from GWAS/QTL allele alignment.
@@ -59,7 +65,19 @@ def match_tasks(question: str) -> list[str]:
         k for k, pattern in INTENTS.items()
         if re.search(pattern, allele_query if k == "align" else question)
     ]
-    if "rvtests" in matched and "burden" in matched:
+    if "ldsc" in matched and re.search(r"gsmap|空间|spatial", question):
+        matched.remove("ldsc")
+    if "gwas" in matched and {"ldsc", "regenie", "saige_gene"}.intersection(matched) and not re.search(r"质控|qc|manhattan", question):
+        matched.remove("gwas")
+    if "ldsc" in matched and "greml" in matched and "greml" not in question:
+        matched.remove("greml")
+    if "scdrs" in matched and "single_cell" in matched and not re.search("scanpy|pseudobulk|质控", question):
+        matched.remove("single_cell")
+    if "functional_masks" in matched and "vep" in matched and re.search("已注释|pre.annotated|existing", question):
+        matched.remove("vep")
+    if {"regenie", "saige_gene"}.intersection(matched) and "rvtests" in matched and "rvtest" not in question:
+        matched.remove("rvtests")
+    if {"rvtests", "regenie", "saige_gene"}.intersection(matched) and "burden" in matched:
         matched.remove("burden")
     return matched
 
@@ -67,7 +85,7 @@ def match_tasks(question: str) -> list[str]:
 def propose(root: Path, name: str, question: str):
     question = question.casefold()
     if re.search(
-        r"trans[-_ ]?qtl|因果|孟德尔|置换|permutation|finemapp|fine[- ]map|精细定位|ldsc|sbayesrc",
+        r"trans[-_ ]?qtl|因果|孟德尔|置换|permutation|finemapp|fine[- ]map|精细定位|sbayesrc",
         question,
     ):
         raise ValueError(
@@ -79,9 +97,13 @@ def propose(root: Path, name: str, question: str):
             "No supported action recognized. Use 'hga list' to inspect available actions."
         )
     proposal = plan(root, name, tasks)[0]
+    if "ldsc" in tasks and re.search("遗传相关|genetic correlation|--rg", question):
+        if not get_study(root, name).ldsc_other:
+            raise ValueError("Genetic correlation needs ldsc_other")
     if "rvtests" in tasks:
         settings = proposal["rvtests_settings"]
-        methods = re.findall(r"exactcmc|zeggini|(?<![a-z])cmc(?![a-z])", question)
+        methods = re.findall(r"skato|skat|exactcmc|zeggini|(?<![a-z])cmc(?![a-z])",
+                             re.sub(r"skat[-_ ]o", "skato", question))
         if any(m != (settings["test"] or "").casefold() for m in methods):
             raise ValueError("Requested RVTESTS method conflicts with registered study")
         if (re.search(r"定量|quantitative", question) and settings["outcome_type"] != "quant"

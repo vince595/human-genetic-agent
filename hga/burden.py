@@ -97,6 +97,13 @@ def _fisher_test(y):
 
 def burden(paths, study, out):
     variants = matrix(paths["dosage"], ["SNP", "CHR", "POS", "EA", "NEA"])
+    if "mask_members" in paths:
+        annotated = read_table(paths["mask_members"])
+        lookup = variants.set_index("SNP")
+        matched = lookup.reindex(annotated.SNP)
+        if (not np.array_equal(matched.CHR.values, annotated.CHR.astype(int).values)
+                or not np.array_equal(matched.POS.values, annotated.POS.astype(int).values)):
+            raise ValueError("VEP variant IDs or coordinates disagree with dosage")
     samples = variants.columns[5:].tolist()
     dosage = numeric(variants.iloc[:, 5:])
     if np.any((dosage < 0) | (dosage > 2)):

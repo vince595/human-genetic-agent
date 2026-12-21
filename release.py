@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 FILES = (
     "README.md", "CHANGELOG.md", "pyproject.toml", "start.py", "release.py", "requirements-linux.txt",
     "Dockerfile", "Dockerfile.full", "Dockerfile.singlecell", "compose.yaml", ".dockerignore", ".gitignore",
-    ".github/workflows/test.yml",
+    ".github/workflows/test.yml", ".github/workflows/native.yml",
 )
 GLOBS = (
     "hga/*.py", "hga/*.json", "hga/*.R", "tests/test_*.py",
@@ -72,7 +72,7 @@ def build(out):
             assert check.testzip() is None and len(check.namelist()) == len(paths) + 1
         with ZipFile(wheel) as check:
             assert check.testzip() is None
-            assert all(f"hga/{n}" in check.namelist() for n in ("burden.py", "rvtests.py", "sources.json", "coloc.R", "bench.py", "gsmap.py", "research.py", "regional_plot.py", "spatial_plot.py", "human_alignment.py", "human_vcf.py", "pgx_catalog.py", "references.py", "reference_cache.py", "reference_assets.json"))
+            assert all(f"hga/{n}" in check.namelist() for n in ("cohort.py", "population.py", "annotations.py", "pipeline_config.py", "reporting.py", "burden.py", "rvtests.py", "sources.json", "coloc.R", "bench.py", "gsmap.py", "research.py", "regional_plot.py", "spatial_plot.py", "human_alignment.py", "human_vcf.py", "pgx_catalog.py", "references.py", "reference_cache.py", "reference_assets.json"))
         sums = stage / f"HGA-{version}-SHA256SUMS.txt"
         sums.write_text("".join(
             f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in (bundle, wheel)

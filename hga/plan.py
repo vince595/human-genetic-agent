@@ -9,10 +9,13 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from .pipeline_config import EXTERNAL, PIPELINES, RESOURCES, PipelineFields, extra_checks, requirements
 
 Build = Literal["GRCh37", "GRCh38"]
 Task = Literal[
+    "vep", "functional_masks", "regenie", "saige_gene", "ldsc", "scdrs",
     "gwas",
     "cis_qtl",
     "burden",
@@ -38,7 +41,7 @@ Task = Literal[
 ]
 
 
-class Study(BaseModel):
+class Study(PipelineFields):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
     tasks: list[Task] = Field(min_length=1)
     build: Build | None = None
@@ -47,7 +50,7 @@ class Study(BaseModel):
     traits: str | None = None
     rvtests_vcf: str | None = None
     rvtests_sets: str | None = None
-    rvtests_test: Literal["cmc", "zeggini", "exactCMC"] | None = None
+    rvtests_test: Literal["cmc", "zeggini", "exactCMC", "skat", "skato"] | None = None
     rvtests_max_maf: float = Field(default=0.01, gt=0, le=0.5, allow_inf_nan=False)
     variant_sets: str | None = None
     burden_pheno: str | None = None
@@ -95,10 +98,11 @@ class Study(BaseModel):
 
 # Dependency order is also the execution order.
 TASKS = {
+    **PIPELINES,
     "plink": ("PLINK BED to effect allele dosages", [], ["bfile"]),
     "gwas": ("Summary QC, Manhattan/QQ and COJO-format export", [], ["summary"]),
     "rvtests": (
-        "RVTESTS burden on indexed VCF (CMC, Zeggini or exactCMC)", [],
+        "RVTESTS burden, SKAT and SKAT-O on indexed VCF", [],
         ["rvtests_vcf", "rvtests_sets", "burden_pheno", "rvtests_test", "outcome_type"],
     ),
     "burden": (
@@ -135,6 +139,7 @@ TASKS = {
                         ["input_vcf", "clinvar_vcf"]),
 }
 TOOLS = {
+    **EXTERNAL,
     "rvtests": "rvtest",
     "plink": "plink",
     "smr": "smr",
@@ -146,14 +151,21 @@ TOOLS = {
     "sbayesr": "gctb",
     "clawbio": "clawbio",
 }
-SUFFIXES = {"rvtests_vcf": ["", ".tbi"], "ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
-FILES = {"rvtests_vcf", "rvtests_sets", "variant_sets", "burden_pheno", "summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
+SUFFIXES = {
+    "test_bfile": [".bed", ".bim", ".fam"],
+    "saige_vcf": ["", ".csi"],
+    "ldsc_ref": [".l2.ldscore.gz", ".l2.M_5_50"],
+    "ldsc_weights": [".l2.ldscore.gz"],
+    "rvtests_vcf": ["", ".tbi"], "ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
+FILES = {*RESOURCES, "rvtests_vcf", "rvtests_sets", "variant_sets", "burden_pheno", "summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
          "spatial_results", "spatial_coords", "gene_list", "gene_background", "gmt", "annotated_json", "query_fasta", "reference_fasta", "input_vcf", "clinvar_vcf"}
 
 
 def executable(name: str) -> str | None:
     override = os.getenv("HGA_" + name.upper().replace("-", "_"))
     if override:
+        if name in ("ldsc", "scdrs") and os.getenv(f"HGA_{name.upper()}_PYTHON") and Path(override).is_file():
+            return override
         return shutil.which(override)
     # Also works when invoking .venv/python without shell activation.
     local = Path(sys.executable).parent / (name + (".exe" if os.name == "nt" else ""))
@@ -175,6 +187,10 @@ def resolve_tasks(tasks: list[str]) -> list[str]:
 def study_steps(study: Study, tasks: list[str]) -> list[str]:
     """Resolve optional genotype conversion before selecting any LD resources."""
     steps = resolve_tasks(tasks)
+    if "burden" in steps and not study.variant_sets and "functional_masks" in study.tasks:
+        steps = resolve_tasks(steps + ["functional_masks"])
+    if "functional_masks" in steps and not study.vep_vcf and "vep" in study.tasks:
+        steps = resolve_tasks(steps + ["vep"])
     if (
         {"cis_qtl", "burden"}.intersection(steps)
         and not study.dosage and "plink" in study.tasks and "plink" not in steps
@@ -211,8 +227,8 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     overrides = resolved_overrides(root, study, steps)
     if overrides:
         study = study.model_copy(update=overrides)
-    required = {key for step in steps for key in TASKS[step][2]}
-    if set(steps) - {"single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"}:
+    required = set(requirements(study, steps, TASKS))
+    if set(steps) - {"scdrs", "single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"}:
         required.add("build")
     if "plink" in steps and not study.dosage:
         required.discard("dosage")
@@ -237,13 +253,9 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
             errors.append("RVTESTS requires a bgzip .vcf.gz with adjacent .tbi")
     if "burden" in steps and study.burden_model == "fisher" and study.covariates:
         errors.append("Fisher burden is unadjusted. Covariates cannot be used.")
-    if {"cis_qtl", "burden", "rvtests"}.intersection(steps) and study.covariates:
-        required.add("covariates")
-    if "greml" in steps and study.qcovar:
-        required.add("qcovar")
     if "cis_qtl" in steps and study.build != study.qtl_build:
         errors.append("GWAS and QTL genome builds differ. Harmonize coordinates first.")
-    if {"smr", "cojo", "sbayesr"}.intersection(steps) and (
+    if {"ldsc", "smr", "cojo", "sbayesr"}.intersection(steps) and (
         study.build != study.ld_build or study.ancestry != study.ld_ancestry
     ):
         errors.append("Declared LD build or population differs from GWAS.")
@@ -279,6 +291,7 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
             binaries[tool] = str(Path(found).resolve())
         else:
             errors.append(f"Missing tool {tool}")
+    extra_checks(study, steps, binaries, paths, errors)
     public = {
         "study": name,
         "synthetic": study.synthetic,
