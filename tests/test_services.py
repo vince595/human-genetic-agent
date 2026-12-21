@@ -39,8 +39,14 @@ def test_stdio_session(tmp_path):
             assert {t.name for t in (await client.list_tools()).tools} == {
                 "list_studies",
                 "plan_study",
+                "prepare_references",
                 "run_study",
             }
+            refs = await client.call_tool("prepare_references", {"study": "demo"})
+            readiness = refs.structuredContent
+            assert "convert" in readiness["resolved_tasks"]
+            assert readiness["transfers"] == []
+            assert all("path" not in row for row in readiness["requirements"])
             resp = await client.call_tool("plan_study", {"study": "demo"})
             assert resp.structuredContent["ready"]
             resp = await client.call_tool("run_study", {"study": "demo", "tasks": ["cis_qtl"]})

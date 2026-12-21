@@ -99,50 +99,6 @@
     "scope": "chr22 tutorial only; never selected for real research"
   },
   {
-    "role": "gcta_tutorial",
-    "asset_id": "gcta-tutorial-bed",
-    "filename": "test.bed",
-    "url": "https://raw.githubusercontent.com/jianyangqt/gcta/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data/test.bed",
-    "sha256": "f334b5efccb41922991026c2306e140ea126e363a57a68c7507f4f6e4fd4852c",
-    "max_bytes": 982003,
-    "directory_id": "gcta-tutorial",
-    "size_bytes": 982003,
-    "scope": "Upstream tests only, ancestry unverified"
-  },
-  {
-    "role": "gcta_tutorial",
-    "asset_id": "gcta-tutorial-bim",
-    "filename": "test.bim",
-    "url": "https://raw.githubusercontent.com/jianyangqt/gcta/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data/test.bim",
-    "sha256": "a60668ae8405b075dea69f07cf7cbe600eefd6fafe2354383ae308bb695b5c1d",
-    "max_bytes": 34840,
-    "directory_id": "gcta-tutorial",
-    "size_bytes": 34840,
-    "scope": "Upstream tests only, ancestry unverified"
-  },
-  {
-    "role": "gcta_tutorial",
-    "asset_id": "gcta-tutorial-fam",
-    "filename": "test.fam",
-    "url": "https://raw.githubusercontent.com/jianyangqt/gcta/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data/test.fam",
-    "sha256": "9a9b33efc4b21fd82bb86a7c04a5997e39976768a71ac43388aa6f4f3f0d5cf1",
-    "max_bytes": 76286,
-    "directory_id": "gcta-tutorial",
-    "size_bytes": 76286,
-    "scope": "Upstream tests only, ancestry unverified"
-  },
-  {
-    "role": "gcta_tutorial",
-    "asset_id": "gcta-tutorial-phen",
-    "filename": "test.phen",
-    "url": "https://raw.githubusercontent.com/jianyangqt/gcta/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data/test.phen",
-    "sha256": "5065f884e1788beb1bf973d828499cb65b20a6fa681d5244d560cfcca6052a4d",
-    "max_bytes": 112118,
-    "directory_id": "gcta-tutorial",
-    "size_bytes": 112118,
-    "scope": "Upstream tests only, ancestry unverified"
-  },
-  {
     "role": "cpic_catalogue",
     "asset_id": "cpic-catalogue-20261221",
     "filename": "cpic_gene-drug_pairs.xlsx",

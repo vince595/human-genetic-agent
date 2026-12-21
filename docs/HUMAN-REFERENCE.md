@@ -1,4 +1,4 @@
-# Human reference tools · HGA v0.2.6
+# Human reference tools · HGA v0.2.7
 
 These tools are for research use. Do not upload participant FASTA/VCF files to third-party models. For work through MCP only authorize local files registered inside the workspace. HGA does not infer disease, therapy, dose, metabolizer status, or design genetic perturbations.
 
@@ -24,4 +24,4 @@ Download the correct local [ClinVar VCF](https://www.ncbi.nlm.nih.gov/clinvar/do
 python start.py research cpic --gene CYP2D6 --drug codeine --fetch-public
 ```
 
-Use a public gene symbol and generic drug name only. This is not a workflow for selecting whether someone should take codeine or any other medication. `--fetch-public` downloads the [current CPIC gene-drug workbook](https://files.cpicpgx.org/data/report/current/pair/cpic_gene-drug_pairs.xlsx); the network sends no gene, drug, genotype, phenotype, VCF, or patient identifier. For an offline lookup, pass `--pairs /path/cpic_gene-drug_pairs.xlsx` instead; use the newest permitted source and retain its checksum for reproducibility. Outputs exact-match links to the official catalogue, bibliographic PMIDs, and source status when present, never dosing tables or a personalized plan. Confirm clinical decisions with the responsible clinician or pharmacist. Follow [CPIC catalogue and ClinPGx data terms](https://www.clinpgx.org/cpic/pairs).
+Use a public gene symbol and generic drug name only. This is not a workflow for selecting whether someone should take codeine or any other medication. `--fetch-public` checks the shared workspace cache and downloads the approved snapshot of the [public CPIC gene-drug workbook](https://files.cpicpgx.org/data/report/current/pair/cpic_gene-drug_pairs.xlsx) only when missing. If the upstream file changes, it refuses the unverified version; the network sends no gene, drug, genotype, phenotype, VCF, or patient identifier. For an offline lookup, pass `--pairs /path/cpic_gene-drug_pairs.xlsx` instead; use the newest permitted source and retain its checksum for reproducibility. Outputs exact-match links to the official catalogue, bibliographic PMIDs, and source status when present, never dosing tables or a personalized plan. Confirm clinical decisions with the responsible clinician or pharmacist. Follow [CPIC catalogue and ClinPGx data terms](https://www.clinpgx.org/cpic/pairs).

@@ -34,9 +34,10 @@ LD 联合匹配 build 和 ancestry，不从文件名、BBJ、UKB 等字样推断
 
 ## 自动下载边界
 
-- GCTA 和 GCTB 的**官方测试/教程**分别用 `--task gcta_tutorial`、`--task gctb_tutorial` 显式选择。前者不是可用于真实队列的 LD，后者只是 GRCh37 EUR chr22 的教程文件。两者不会被 COJO、SMR、SBayesR 的项目分析自动纳入。
+- `--task gcta_tutorial` 列出 GCTA 官方测试资源；当前完整二进制下载没验收，不自动下载。`--task gctb_tutorial` 可显式预取 GCTB 的 GRCh37 EUR chr22 教程文件。两者都不是生产 LD，不会被 COJO、SMR、SBayesR 自动纳入。
 - [GCTB 公开资源](https://gctbhub.cloud.edu.au/software/gctb/#Download) 包含很大的分块 LD 与专用 eigen 格式。当前不默认下载或拼接它们；选好兼容格式并确认祖源、build、许可、容量后再登记。GCTA Cohort GRM 用自己的基因型；真实 COJO 不默认用 1000 Genomes 或教程文件。
 - GEUVADIS 和 PBMC3k 可用 `--task bench_geuvadis` / `--task bench_pbmc` 预取。Benchmark 会复用其已有 `bench-cache` 或公共资源缓存。
+- ClinVar 在本版先复用已登记的本地 VCF 或 `references/clinvar/<build>/clinvar.vcf.gz`；列出对应 NCBI 官方目录，但公开大文件完整下载和 SHA-256 未验收，不列入自动下载白名单。
 - CPIC 的白名单工作簿按实测快照校验。若官方滚动更新且校验值变更，缓存仍可复用；新下载会停下，不能悄悄改用未验证内容。也可从官网下载后显式传本地工作簿。只返回公开指南目录，不提供临床建议。
 - 已有 gsMap 结果出图无需资源包；从头跑 gsMap 的 1.x 资源目录仍按上游要求准备。OSCA / GCTA 的其它原生命令按选定模式列参考，不能从工具名推断客户自己的队列文件。
 - 下载预算默认 512 MiB，单次可设 1–4096 MiB。资源目录不是因搜到 URL 就获准自动下载；未固定来源、校验或不兼容格式只会提示。

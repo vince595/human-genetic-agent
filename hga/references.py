@@ -24,12 +24,13 @@ POLICY = {
     "query_fasta": ("study", "One local short human DNA query FASTA"),
     "reference_fasta": ("curated", "Exact trusted reference window with build and coordinates"),
     "input_vcf": ("study", "Your local human-germline VCF"),
-    "clinvar_vcf": ("public", "Pinned official ClinVar VCF in exactly the declared build"),
+    "clinvar_vcf": ("curated", "Local official ClinVar VCF in exactly the declared build"),
     "ldm": ("curated", "Single GCTB native .info/.bin pair, matched build and ancestry"),
     "rsid": ("parameter", "Public rsID only; not a reference data file"),
 }
 EXTRAS = {
     "gsmap_run": ("gsMap 1.x", "Official 1.x resource directory: GRCh37 GTF, SNP list, LDSC weights, mode-specific LD or weights/baseline; plus a matching GWAS and spatial input.", "https://yanglab.westlake.edu.cn/gsmap/document/software"),
+    "gcta_tutorial": ("GCTA official tests", "Pinned upstream test dataset is listed, but full binary delivery was not verified; do not use this as research LD.", "https://github.com/jianyangqt/gcta/tree/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data"),
     "gctb_production": ("GCTB SBayesR", "Official EUR sparse LD release is large and distributed in a layout that must be curated into a verified single HGA-compatible prefix. New eigen matrices require a different GCTB adapter; no blind install.", "https://gctbhub.cloud.edu.au/software/gctb/#Download"),
     "osca_native": ("OSCA", "Command-specific local BOD/ORM, traits and covariates; do not replace a cohort.", "https://yanglab.westlake.edu.cn/software/osca/"),
     "gcta_native": ("GCTA", "Command-specific local PLINK/GRM, phenotypes and/or suitable matching LD. Use the registered task when possible.", "https://yanglab.westlake.edu.cn/software/gcta/"),
@@ -375,7 +376,9 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
             status, path = ("study_input_required" if role == "study" else "compatible_local_reference_required"), None
         requirements.append({"input": key, "used_by": sorted(set(used)), "kind": role,
                              "description": desc, "status": status, "path": path,
-                             "official_source": asset.get("url") if asset else None,
+                             "official_source": (asset["url"] if asset else
+                                 ("https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_" + build + "/"
+                                  if key == "clinvar_vcf" and build else None)),
                              "bytes": asset.get("size_bytes") if asset else None})
 
     for extra in extras:
