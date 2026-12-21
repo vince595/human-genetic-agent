@@ -4,100 +4,67 @@
 
 [![Core checks](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml) [![Native pipelines](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml)
 
-Run human statistical genetics workflows locally from the terminal or an AI assistant. Define a study once, check its inputs, then run the same registered analysis through the CLI, MCP or HTTP. Each completed run includes bilingual reports and a record of the data, tools and settings used.
+HGA runs **human statistical genetics studies** from a local workspace. Starting with genotypes, molecular phenotypes or summary statistics, you can map cis-QTLs, estimate SNP heritability, resolve association signals, compare GWAS with QTL evidence, or place a trait in a cellular or spatial context. The CLI and assistant interfaces use the same study definition and analysis code.
 
-**Research use only.** Keep participant data, logs, model files and small cell counts in an access-controlled workspace. HGA does not provide clinical interpretation.
+## How a study runs
 
-## Run your first study
+1. **Choose a question and register the inputs.** A study is a JSON file under `studies/`. Specify the actions, data, genome build and, when LD is required, reference ancestry. HGA works out prerequisite steps: selecting `coloc` also schedules GWAS QC, nominal cis-QTL mapping, allele alignment and format conversion.
+2. **Check before computing.** `refs` checks declared paths and local references first. With download enabled, it fetches and caches eligible public assets after checksum verification. It will not substitute a teaching panel for research LD. `plan` lists the steps, missing files and unavailable tools. Data-level checks run during analysis.
+3. **Run and inspect.** `run` executes the selected workflow in a new run directory. Read the bilingual Markdown or HTML report alongside the result tables, figures and logs. `verify` checks inputs, programs, configuration and outputs against the manifest; it detects drift, not biological validity.
 
-Download `HGA-1.0.0-source.zip` from the release above, check its SHA-256, then extract it and open a terminal in `HGA/`. Use Python 3.12. On Windows, `py -3.12` can replace `python`.
+## Choose an analysis
 
-~~~sh
-python start.py --version
-python start.py demo --burden
-python start.py plan demo-burden-cc
-python start.py run demo-burden-cc
-~~~
+The **28 registered study actions** below can be used in the study’s `tasks` list. Choose the branch that answers your question; there is no need to run all actions.
 
-The launcher installs dependencies in a project-local environment on first use. No model key, Docker or R is needed for these commands. The example creates 400 fictional participants. The first run fits quantitative regression. The second tests carrier counts with Fisher’s exact test. Both should return **two tested sets and one skipped set**.
-
-Look under `results/runs/<run-id>/`. Repeat the first analysis with `python start.py run demo-burden`. Running `python start.py` without arguments creates or reruns a separate GWAS and cis-QTL example.
-
-## Choose a workflow
-
-| Research question | Registered actions | Main inputs and scope |
+| Research task | Actions and methods | What you get |
 | --- | --- | --- |
-| Do rare variants aggregate by gene? | `burden`, `rvtests` | Dosage and explicit memberships, or indexed VCF intervals. Linear, Fisher, CMC, Zeggini, exactCMC, SKAT and SKAT-O. |
-| Which variants qualify? | `vep`, `functional_masks` | Offline VEP and optional LOFTEE, or existing CSQ annotations. Build masks and pass them to burden regression. |
-| How do I model large or related cohorts? | `regenie`, `saige_gene` | REGENIE prediction and association, or SAIGE-GENE+ with a supplied sparse GRM and grouped variants. |
-| What do GWAS summaries tell us? | `gwas`, `gwaslab`, `ldsc` | QC, plots and COJO export. LDSC takes munged summaries and matched LD scores for h² or genetic correlation. |
-| Are molecular traits associated with nearby variants? | `plink`, `cis_qtl`, `tensorqtl`, `align`, `convert` | BED export, nominal cis tests, numerical cross-checks, allele alignment and interoperable tables. |
-| Do QTL and GWAS signals overlap? | `smr`, `coloc` | SMR/HEIDI, regional coloc.abf and evidence plots. Neither establishes mediation. |
-| What is the genetic architecture? | `grm`, `greml`, `cojo`, `sbayesr` | GCTA and GCTB using cohort genotypes or ancestry-matched LD resources. |
-| Which cells show disease relevance? | `single_cell`, `scdrs`, `spatial_plot` | Scanpy QC and pseudobulk, human scDRS scores and group tests, and plots of existing gsMap results. |
-| What evidence is available locally? | `gene_set_enrichment`, `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` | GMT enrichment, annotation counts, local reference alignment, ClinVar matching and optional public rsID lookup. |
+| Prepare GWAS and genotype data | `gwas`, `gwaslab`, `plink` | QC GWAS summaries, inspect Manhattan and Q–Q plots, export COJO-format statistics and optionally identify lead variants with GWASLab Agent. Convert PLINK BED/BIM/FAM to effect-allele dosages. |
+| Map molecular traits and harmonize evidence | `cis_qtl`, `tensorqtl`, `align`, `convert` | Fit covariate-adjusted nominal cis-QTLs and cross-check estimates with tensorQTL. Match variants, orient QTL effects to the GWAS allele and record exclusions. Export SMR query, coloc and tensorQTL inputs. |
+| Measure relatedness and estimate SNP heritability | `grm`, `greml` · **GCTA** | Build a genomic relationship matrix from cohort genotypes; fit quantitative-trait GREML with an optional covariate file and report the SNP heritability estimate and standard error. |
+| Resolve signals and estimate joint effects | `cojo` · **GCTA**; `sbayesr` · **GCTB** | COJO performs stepwise conditional and joint selection on GWAS summaries with matched LD. SBayesR estimates posterior SNP effects using GWAS summaries and a compatible GCTB LD matrix. |
+| Estimate genetic architecture from GWAS summaries | `ldsc` · **LDSC** | Estimate observed-scale SNP heritability for one trait or genetic correlation between two traits using munged genome-wide summaries, matched LD scores and regression weights. |
+| Compare GWAS and molecular signals at a locus | `smr`, `coloc` · **SMR/HEIDI, R coloc** | Build BESD from the aligned QTL table, test SMR association and HEIDI heterogeneity, or estimate H0–H4 posteriors with `coloc.abf`. Regional plots put both tracks on a shared position axis. Neither method proves mediation. |
+| Run cohort-scale association | `regenie`, `saige_gene` | Run two-step REGENIE for individual variants or supplied sets, or use a supplied sparse GRM and variant groups for SAIGE-GENE+. |
+| Annotate variants and test rare-variant sets | `vep`, `functional_masks`, `burden`, `rvtests` | Use offline VEP with optional LOFTEE or build masks from existing CSQ annotations. Test explicit sets with linear burden regression or carrier Fisher, or use RVTESTS for CMC, Zeggini, exactCMC, SKAT and SKAT-O. |
+| Analyze cells and spatial tissue | `single_cell`, `scdrs`, `spatial_plot` · **Scanpy, scDRS, gsMap** | QC single-cell counts and optionally aggregate by donor or donor × cell type; score cells and test groups against a supplied trait gene set; map existing gsMap spatial LDSC results onto tissue coordinates. |
+| Review gene and variant evidence | `gene_set_enrichment`, `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` | Test local GMT sets against a supplied background; summarize pre-annotated Nirvana JSON; align a short human sequence within one reference window; match biallelic SNVs to same-build ClinVar; optionally look up a public rsID. |
 
-## Register, plan, run, verify
+**Registered workflows and upstream tools are distinct.** Operators can pass explicit options to GCTA and **OSCA** with `hga native gcta -- …` and `hga native osca -- …`. For example, OSCA supports converting an expression matrix to BOD through its own CLI. HGA registers GRM, GREML and COJO for GCTA, and SBayesR for GCTB; other upstream methods are not registered HGA workflows. The separate `hga gsmap` launcher runs official GWAS-based gsMap 1.x on supported Linux systems. `spatial_plot` only needs existing outputs and coordinates.
 
-Use `hga schema` to print the study JSON Schema for editors and local validation. The source launcher uses `results/`. An installed CLI uses the root specified **before** the subcommand. Do not mix the two roots inadvertently. Save this example as `workspace/studies/height.json`.
+## Try it locally
 
-~~~json
-{
-  "tasks": ["gwas"],
-  "build": "GRCh38",
-  "summary": "data/height.tsv"
-}
-~~~
-
-The summary needs `SNP CHR POS EA NEA EAF BETA SE P N`. Use one biallelic autosomal SNV per ID. Only provide effects on the declared EA scale. Study paths are relative to the workspace.
+Download `HGA-1.0.0-source.zip`, check its SHA-256 and extract it. Run from the `HGA/` directory with Python 3.12; on Windows, `py -3.12` can replace `python`.
 
 ~~~sh
-hga --root ./workspace list
+python start.py
+python start.py list
+python start.py plan demo-gcta
+~~~
+
+The first command runs a synthetic GWAS and cis-QTL example, including allele harmonization and format conversion. It uses 240 fictional donors and 1,000 variants, with no model key, R or Docker required. Open `results/runs/<run-id>/report.html`. The `demo-gcta` plan shows where GRM → GREML and GWAS QC → COJO branch off. Once GCTA is configured, run `python start.py run demo-gcta`.
+
+For your own data, save a study JSON under `<workspace>/studies/` and keep paths relative to that workspace. Use `hga schema` for the schema. For example, save `height.json` with `{"tasks":["gwas"],"build":"GRCh38","summary":"data/height.tsv"}`. The summary needs `SNP CHR POS EA NEA EAF BETA SE P N`, with effects on the stated EA scale.
+
+~~~sh
 hga --root ./workspace refs --study height
 hga --root ./workspace plan height
 hga --root ./workspace run height
 hga --root ./workspace verify RUN_ID
 ~~~
 
-`plan` checks registration, paths and dependencies. Analysis-specific data checks run during execution. Replace `RUN_ID` with the returned identifier. `verify` detects drift in recorded inputs, programs, configuration and outputs. It does not establish scientific validity.
+Replace `RUN_ID` with the returned identifier. `start.py` uses the bundle’s `results/` directory; the installed CLI uses the root you select. The core runs on Linux, Windows and macOS. For external genetics backends, prefer native Linux x86-64; the [installation guide](docs/INSTALL.md) covers wheel installation, WSL2 and Docker. Keep Scanpy and tensorQTL in separate environments.
 
-## Connect an assistant
+## Reference files, figures and assistant access
 
-The [Agent Skill](skills/human-genetic-agent/SKILL.md) teaches a host how to use HGA. Start the local stdio server with `python start.py mcp` or use the [MCP configuration](docs/INSTALL.md#agent-skill-mcp-and-http). `ask` is an offline keyword planner. It never executes an analysis.
+- **Reference files:** `python start.py refs --question "SMR and coloc"` previews requirements. Add `--download --budget-mib 512` to `refs --study STUDY` to fetch eligible missing assets. Verified files are reused across runs. Supply restricted data, production LD panels and other non-catalogued resources yourself. See the [reference guide](docs/REFERENCE-MANAGER.en.md).
+- **Figures:** export Manhattan and Q–Q, cis-QTL, SMR/coloc regional and gsMap spatial figures as PNG, PDF and SVG. `plot-region` and `plot-spatial` redraw existing results without rerunning the analysis. See the [figures and research guide](docs/PLOTS-AND-RESEARCH.md).
+- **Assistant access:** one [Agent Skill](skills/human-genetic-agent/SKILL.md) describes how to use the local MCP tools `list_studies`, `prepare_references`, `plan_study` and `run_study`. Start the server with `python start.py mcp`. The local HTTP API exposes `/catalog`, `/plan` and `/run`. `ask` proposes a plan from Chinese or English keywords; it does not execute it.
+- **Public lookups:** NCBI Gene/PubMed lookups and the CPIC guideline index are separate helpers. See [research utilities](docs/PLOTS-AND-RESEARCH.md) and [human reference tools](docs/HUMAN-REFERENCE.md). They do not provide patient-specific advice.
 
-| MCP | CLI | Purpose |
-| --- | --- | --- |
-| `list_studies` | `list` | Inspect registered studies and actions |
-| `prepare_references` | `refs` | Locate references and optionally fetch approved assets |
-| `plan_study` | `plan` | Review dependencies and blockers |
-| `run_study` | `run` | Execute an authorized subset and return aggregate metrics |
+## Guides and validation
 
-The local HTTP API exposes `/catalog`, `/plan` and `/run`. Keep it on loopback. Only the operator should configure executables and trusted resources. Treat data files as untrusted input. Review aggregate results before sharing them with a remote model.
+[Installation and MCP](docs/INSTALL.md) · [Cohort pipelines and functional masks](docs/PIPELINES.md) · [Rare-variant tests](docs/BURDEN.en.md) · [LDSC and scDRS](docs/SCORES.md) · [Release validation](docs/VALIDATION.md) · [Development benchmark](docs/BENCHMARK.md)
 
-## Read a run
+Release checks distinguish cross-platform core from optional native pipelines. GEUVADIS and PBMC3k development benchmarks check numerical agreement and count/QC handling, respectively. They do not validate disease associations, SBayesR convergence or a full real-tissue gsMap analysis.
 
-~~~text
-runs/<study>-<id>/
-  report.md            report.zh-CN.md
-  report.html          report.zh-CN.html
-  manifest.json
-  *.tsv                *.log
-  *.png                *.svg                *.pdf
-~~~
-
-Open the HTML report locally alongside its figures. Each successful run contains Methods, Results, limitations, a file index and replay commands. Tables, figures and logs depend on the workflow. Keep the manifest with the outputs. Failed runs preserve diagnostics and should be excluded from interpretation.
-
-## Documentation
-
-| English | 简体中文 |
-| --- | --- |
-| [Installation and MCP](docs/INSTALL.md) | [安装与 MCP](docs/INSTALL.zh-CN.md) |
-| [Rare variants and SKAT-O](docs/BURDEN.en.md) | [罕见变异与 SKAT-O](docs/BURDEN.md) |
-| [REGENIE, SAIGE-GENE+, VEP and masks](docs/PIPELINES.md) | [队列关联、VEP 与掩码](docs/PIPELINES.zh-CN.md) |
-| [LDSC and scDRS](docs/SCORES.md) | [LDSC 与 scDRS](docs/SCORES.zh-CN.md) |
-| [Local reference catalog](docs/REFERENCE-MANAGER.en.md) | [参考资源管理](docs/REFERENCE-MANAGER.md) |
-| [Figures and enrichment](docs/PLOTS-AND-RESEARCH.md) | [图表与富集](docs/PLOTS-AND-RESEARCH.zh-CN.md) |
-| [Human reference tools](docs/HUMAN-REFERENCE.md) | [人类参考工具](docs/HUMAN-REFERENCE.zh-CN.md) |
-| [Validation and reproducibility](docs/VALIDATION.md) | [验证范围与复现](docs/VALIDATION.zh-CN.md) |
-
-HGA is distributed via private GitHub Releases. Third-party software, databases and their terms remain separate. No datasets, clinical services or third-party executables are bundled with the standard release.
+**Research use only.** Keep participant data and potentially identifying outputs in an access-controlled workspace. Standard release assets do not bundle external genetics executables or study datasets. Upstream licenses and access terms apply.
