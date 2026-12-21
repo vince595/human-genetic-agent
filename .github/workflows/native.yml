@@ -83,16 +83,18 @@ jobs:
           for file in sparseGRM_relatednessCutoff_0.125_1000_randomMarkersUsed.sparseGRM.mtx{,.sampleIDs.txt}; do
             curl -fsSL --retry 3 "$source_url/output/$file" -o "$file"
           done
-          docker pull wzhou88/saige:1.5.0
+          docker pull wzhou88/saige@sha256:25daaf950114985b3514b88b575f1e119c06b231d2273d491a4346336f9b7d76
           for file in step1_fitNULLGLMM.R step2_SPAtests.R; do
-            docker run --rm --network none --entrypoint sh wzhou88/saige:1.5.0 -c 'cat "$(command -v "$1")"' sh "$file" > "$file"
+            docker run --rm --network none --entrypoint sh wzhou88/saige@sha256:25daaf950114985b3514b88b575f1e119c06b231d2273d491a4346336f9b7d76 -c 'cat "$(command -v "$1")"' sh "$file" > "$file"
             test -s "$file"
           done
           cat > run-r <<'EOF'
           #!/bin/bash
           set -eu
           root="$HGA_SAIGE_EXAMPLE"
-          exec docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:$root" -w "$PWD" --entrypoint Rscript wzhou88/saige:1.5.0 "$@"
+          entry=$(basename "$1")
+          shift
+          exec docker run --rm --network none -v "$root:$root" -w "$PWD" --entrypoint "$entry" wzhou88/saige@sha256:25daaf950114985b3514b88b575f1e119c06b231d2273d491a4346336f9b7d76 "$@"
           EOF
           chmod +x run-r
           cd "$GITHUB_WORKSPACE"

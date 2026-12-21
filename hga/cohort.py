@@ -104,11 +104,11 @@ def saige_gene(paths, study, binaries, out, commands):
     trait = study.phenotype_column
     sparse = [f"--sparseGRMFile={paths['sparse_grm']}", f"--sparseGRMSampleIDFile={paths['sparse_ids']}"]
     first = [binaries["Rscript"], binaries["saige_step1"], *sparse, "--useSparseGRMtoFitNULL=TRUE",
-             f"--plinkFile={paths['bfile.bed'].with_suffix('')}", "--phenoFile=saige_input.tsv",
+             f"--plinkFile={paths['bfile.bed'].with_suffix('')}", f"--phenoFile={out / 'saige_input.tsv'}",
              f"--phenoCol={trait}", "--sampleIDColinphenoFile=IID",
              "--traitType=" + ("binary" if study.outcome_type == "cc" else "quantitative"),
              "--isCateVarianceRatio=TRUE", "--LOCO=FALSE", f"--nThreads={study.threads}",
-             "--outputPrefix=null_model"]
+             f"--outputPrefix={out / 'null_model'}"]
     if len(pheno.columns) > 3:
         first.append("--covarColList=" + ",".join(pheno.columns[3:]))
     temp = out / "saige_input.tsv"
@@ -120,12 +120,13 @@ def saige_gene(paths, study, binaries, out, commands):
     for suffix in (".rda", ".varianceRatio.txt"):
         _require(out / ("null_model" + suffix))
     second = [binaries["Rscript"], binaries["saige_step2"], *sparse,
-              "--GMMATmodelFile=null_model.rda", "--varianceRatioFile=null_model.varianceRatio.txt",
+              f"--GMMATmodelFile={out / 'null_model.rda'}",
+              f"--varianceRatioFile={out / 'null_model.varianceRatio.txt'}",
               f"--vcfFile={paths['saige_vcf']}", f"--vcfFileIndex={paths['saige_vcf.csi']}",
               "--vcfField=GT", f"--chrom={study.saige_chrom}", f"--groupFile={paths['saige_groups']}",
               f"--annotation_in_groupTest={study.saige_annotations}",
               f"--maxMAF_in_groupTest={study.set_max_maf}", "--LOCO=FALSE", "--is_fastTest=TRUE",
-              "--is_output_markerList_in_groupTest=TRUE", "--SAIGEOutputFile=saige.tsv"]
+              "--is_output_markerList_in_groupTest=TRUE", f"--SAIGEOutputFile={out / 'saige.tsv'}"]
     execute(second, out, "saige_step2", commands)
     result = pd.read_csv(out / "saige.tsv", sep=r"\s+")
     if not {"Region", "Group", "Pvalue", "Pvalue_Burden", "Pvalue_SKAT"} <= set(result):
