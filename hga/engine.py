@@ -1,0 +1,223 @@
+import hashlib
+import json
+import platform
+import re
+from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from uuid import uuid4
+
+from . import __version__
+from .analysis import align, cis_qtl, gwas
+from .backends import run_backend
+from .formats import exchange
+from .molecular import compare_tensor, single_cell
+from .plan import Study, Task, plan
+from .plots import draw
+
+
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify(root: Path, run_id: str):
+    """Identify drift since a completed run without rerunning tools or exposing file contents."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}-[a-f0-9]{12}", run_id):
+        raise ValueError("Invalid run ID")
+    root = root.resolve()
+    folder = (root / "runs" / run_id).resolve()
+    manifest = (folder / "manifest.json").resolve()
+    if not folder.is_relative_to(root) or not manifest.is_relative_to(folder):
+        raise ValueError("Run outside workspace")
+    audit = json.loads(manifest.read_bytes())
+    if audit.get("status") != "completed" or audit["run_id"] != run_id:
+        raise ValueError("Expected a completed run with a matching ID")
+    _, study, paths, binaries = plan(root, audit["study"], audit["steps"])
+    changes = []
+    if study != Study.model_validate(audit["config"]):
+        changes.append("configuration")
+    for category, current in (("inputs", paths), ("executables", binaries)):
+        for name, fingerprint in audit[category].items():
+            if name not in current or digest(current[name]) != fingerprint:
+                changes.append(f"{category}/{name}")
+    for name, fingerprint in audit["outputs"].items():
+        path = (folder / name).resolve()
+        if not path.is_relative_to(folder) or not path.is_file() or digest(path) != fingerprint:
+            changes.append(f"outputs/{name}")
+    return {"run_id": run_id, "verified": not changes, "changes": changes}
+
+
+def versions():
+    packages = {"human-genetic-agent": __version__, "python": platform.python_version()}
+    for name in (
+        "numpy",
+        "scipy",
+        "pandas",
+        "matplotlib",
+        "pydantic",
+        "gwaslab-agent",
+        "clawbio",
+        "tensorqtl",
+        "torch",
+        "anndata",
+        "scanpy",
+    ):
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            pass
+    return packages
+
+
+def review(metrics):
+    notes = []
+    if (
+        "tensorqtl" in metrics
+        and metrics["tensorqtl"]["pairs"] != metrics["tensorqtl"]["concordant"]
+    ):
+        notes.append("Numerical disagreement with tensorQTL. Review tensorqtl.tsv.")
+    if "smr" in metrics:
+        if metrics["smr"].get("lead_se_max_relative_change", 0) > 1e-4:
+            notes.append(
+                "The reported lead eQTL SE differs from the query by more than 0.01%. Check SMR version and input test distribution."
+            )
+        notes.append(
+            "SMR association alone cannot establish mediation. Check HEIDI and LD assumptions. BESD import may rescale SE from the original P using a normal quantile."
+        )
+    if "coloc" in metrics:
+        notes.append(
+            "coloc.abf assumes at most one causal variant per trait in each tested region."
+        )
+    lookup = metrics.get("clawbio", {})
+    if lookup.get("source_errors") or lookup.get("sources_skipped"):
+        notes.append(
+            "Partial database coverage. Missing counts are unresolved. Review lookup/raw_results.json."
+        )
+    if metrics.get("gwas", {}).get("wald_p_diff_gt_10x"):
+        notes.append(
+            "Some reported P values differ >10-fold from a normal Wald test. Check flags.tsv and model type."
+        )
+    if "cis_qtl" in metrics:
+        notes.append(
+            "BH covers all tested pairs together. Feature-level permutation inference requires a separate analysis."
+        )
+    if "align" in metrics and "coloc" not in metrics:
+        notes.append(
+            "Allele alignment only. Shared causal variants and mediation require separate evidence."
+        )
+        if not metrics["align"]["aligned_pairs"]:
+            notes.append("No interpretable pairs. Check identifiers, alleles and coordinates.")
+    if "cojo" in metrics or "sbayesr" in metrics:
+        notes.append(
+            "Review LD population and allele frequencies against source metadata before interpretation."
+        )
+    if "sbayesr" in metrics:
+        notes.append(
+            "Check independent chains and convergence before interpreting posterior estimates."
+        )
+    return notes
+
+
+def report(info, study, out):
+    build = (
+        study.qtl_build
+        if info["steps"] == ["cis_qtl"]
+        else study.build or "No reference build specified"
+    )
+    lines = [
+        f"# HGA · {info['study']}",
+        "",
+        f"{'Synthetic example · ' if study.synthetic else ''}{build} · {info['run_id']}",
+        "",
+    ]
+    if "cis_qtl" in info["metrics"]:
+        lines += [f"cis-QTL · additive OLS · TSS ±{study.window_bp:,} bp · two-sided t test", ""]
+    for task, result in info["metrics"].items():
+        lines += [f"## {task}", "", "| Metric | Value |", "|---|---:|"]
+        for key, value in result.items():
+            label = f"{value:.6g}" if isinstance(value, float) else str(value)
+            if value is None:
+                label = "unresolved"
+            lines.append(f"| {key} | {label} |")
+        lines.append("")
+    if info["notes"]:
+        lines += ["## Interpretation", ""] + ["- " + note for note in info["notes"]]
+    for plot in ("gwas", "cis"):
+        if (out / (plot + ".png")).exists():
+            lines += ["", f"![{plot}]({plot}.png)"]
+    lines += ["", "## Files", ""]
+    for path in sorted(out.iterdir()):
+        lines.append(f"- [{path.name}]({path.name})")
+    lines += ["- [Run manifest](manifest.json)", ""]
+    (out / "report.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def run(root: Path, name: str, requested: list[Task] | None = None):
+    root = root.resolve()
+    public, study, paths, binaries = plan(root, name, requested)
+    if not public["ready"]:
+        raise ValueError(" | ".join(public["blockers"]))
+    run_id = name + "-" + uuid4().hex[:12]
+    runs = (root / "runs").resolve()
+    if not runs.is_relative_to(root):
+        raise ValueError("Run directory outside workspace")
+    runs.mkdir(exist_ok=True)
+    stage = runs / ("." + run_id)
+    stage.mkdir()
+    info = dict(public, run_id=run_id, metrics={}, status="running", notes=[])
+    commands = []
+    audit = {
+        "config": study.model_dump(),
+        "versions": versions(),
+        "commands": commands,
+        "started": datetime.now(UTC).isoformat(),
+        "platform": platform.platform(),
+    }
+    try:
+        audit["inputs"] = {k: digest(p) for k, p in paths.items()}
+        audit["executables"] = {k: digest(p) for k, p in binaries.items()}
+        summary = qtl = None
+        analysis_paths = paths.copy()
+        for step in public["steps"]:
+            if step == "gwas":
+                summary, result = gwas(paths["summary"], stage)
+            elif step == "cis_qtl":
+                qtl, result = cis_qtl(analysis_paths, study.window_bp, stage)
+            elif step == "convert":
+                result = exchange(analysis_paths, stage)
+            elif step == "tensorqtl":
+                result = compare_tensor(analysis_paths, qtl, stage)
+            elif step == "single_cell":
+                result = single_cell(paths["h5ad"], study, stage)
+            elif step == "align":
+                result = align(summary, qtl, stage)
+            else:
+                result = run_backend(step, study, paths, binaries, summary, stage, commands)
+                if step == "plink" and not study.dosage:
+                    analysis_paths["dosage"] = stage / "dosage.tsv"
+            info["metrics"][step] = result
+        draw(summary, qtl, stage, study.synthetic)
+        if audit["inputs"] != {k: digest(p) for k, p in paths.items()}:
+            raise RuntimeError("Inputs changed during analysis")
+        info.update(
+            status="completed", notes=review(info["metrics"]), report=f"runs/{run_id}/report.md"
+        )
+        report(info, study, stage)
+        audit["outputs"] = {
+            p.relative_to(stage).as_posix(): digest(p)
+            for p in stage.rglob("*")
+            if p.is_file() and not p.is_symlink()
+        }
+    except Exception as exc:
+        info["status"] = "failed"
+        info.pop("report", None)
+        audit["error"] = str(exc)
+        raise RuntimeError(f"Failed run {run_id} — {exc}") from exc
+    finally:
+        audit["finished"] = datetime.now(UTC).isoformat()
+        (stage / "manifest.json").write_text(
+            json.dumps({**info, **audit}, indent=2, allow_nan=False), encoding="utf-8"
+        )
+        stage.rename(runs / run_id)
+    return info

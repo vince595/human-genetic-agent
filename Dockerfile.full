@@ -1,0 +1,24 @@
+FROM python:3.12-slim-bookworm
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl libstdc++6 zlib1g libgomp1 libuuid1 r-base-core r-cran-susier r-cran-data.table r-cran-viridis r-cran-ggplot2 \
+    && apt-get clean
+RUN (curl -fsSL --retry 3 https://cran.r-project.org/src/contrib/coloc_5.2.3.tar.gz -o /tmp/coloc.tar.gz \
+    || curl -fsSL --retry 3 https://cran.r-project.org/src/contrib/Archive/coloc/coloc_5.2.3.tar.gz -o /tmp/coloc.tar.gz) \
+    && echo '259dbd9613d809aa60ad148f6e187249642510f0dbbd15a50b25588d9a426150  /tmp/coloc.tar.gz' | sha256sum -c - \
+    && R CMD INSTALL --no-docs /tmp/coloc.tar.gz \
+    && Rscript -e "library(coloc)"
+COPY requirements-linux.txt .
+RUN python -m pip install --no-cache-dir --no-deps --index-url https://download.pytorch.org/whl/cpu "torch==2.9.1+cpu" \
+    && python -m pip install --no-cache-dir --only-binary=:all: -r requirements-linux.txt
+COPY pyproject.toml .
+COPY hga hga
+RUN python -m pip install --no-cache-dir --no-deps . && python -m pip check \
+    && hga fetch-tools --full \
+    && python -c "from tensorqtl import cis" \
+    && useradd -m researcher && mkdir /data && chown researcher /data
+ENV HGA_WORKSPACE=/data OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+USER researcher
+WORKDIR /data
+ENTRYPOINT ["hga"]
+CMD ["bench","--suite","geuvadis-full"]

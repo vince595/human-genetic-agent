@@ -1,0 +1,15 @@
+FROM python:3.13-slim-bookworm
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 \
+    && apt-get clean
+COPY pyproject.toml .
+COPY hga hga
+RUN python -m pip install --no-cache-dir --only-binary=:all: ".[singlecell]" \
+    && python -m pip check \
+    && python -c "import scanpy, anndata; from importlib.metadata import version; print(version('scanpy'),version('anndata'))" \
+    && useradd -m researcher && mkdir /data && chown researcher /data
+ENV HGA_WORKSPACE=/data OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=1
+USER researcher
+WORKDIR /data
+ENTRYPOINT ["hga"]
+CMD ["bench","--suite","pbmc"]

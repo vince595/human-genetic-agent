@@ -1,0 +1,25 @@
+services:
+  hga:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.full
+    volumes:
+      - ./results:/data
+    user: "${HGA_UID:-1000}:${HGA_GID:-1000}"
+    environment:
+      MPLCONFIGDIR: /tmp/hga-mpl
+      NUMBA_CACHE_DIR: /tmp/hga-numba
+      XDG_CACHE_HOME: /tmp/hga-cache
+  hga-pbmc:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.singlecell
+    volumes:
+      - ./results:/data
+    user: "${HGA_UID:-1000}:${HGA_GID:-1000}"
+    environment:
+      MPLCONFIGDIR: /tmp/hga-mpl
+      NUMBA_CACHE_DIR: /tmp/hga-numba
+      XDG_CACHE_HOME: /tmp/hga-cache

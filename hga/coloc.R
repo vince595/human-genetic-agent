@@ -1,0 +1,15 @@
+args <- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop("Pass outcome type and SD")
+x <- read.delim("coloc.input.tsv", colClasses=c("character","character",rep("numeric",5)),
+                na.strings=character(), check.names=FALSE, quote="")
+message("coloc ", packageVersion("coloc"))
+results <- lapply(split(x,x$FEATURE),function(d) {
+  if (nrow(d) < 2 || anyDuplicated(d$SNP)) stop("Need at least two unique overlapping variants per feature")
+  if (length(unique(d$SD_Y)) != 1) stop("Inconsistent phenotype scale")
+  d1 <- list(snp=d$SNP, beta=d$QTL_BETA_ON_GWAS_EA, varbeta=d$SE_QTL^2, type="quant", sdY=d$SD_Y[1])
+  d2 <- list(snp=d$SNP, beta=d$BETA_GWAS, varbeta=d$SE_GWAS^2, type=args[1])
+  if (args[1] == "quant") d2$sdY <- as.numeric(args[2])
+  fit <- coloc::coloc.abf(d1,d2,p1=1e-4,p2=1e-4,p12=1e-5)
+  data.frame(FEATURE=d$FEATURE[1],as.list(fit$summary),check.names=FALSE)
+})
+write.table(do.call(rbind,results),"coloc.tsv",quote=FALSE,sep="\t",row.names=FALSE)

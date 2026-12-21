@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!hga
+!hga/*.py
+!hga/*.R
+!hga/*.json
+!requirements-linux.txt
+hga/__pycache__
+.hga-pbmc-env
+.bench-scanpy-latest

@@ -1,0 +1,15 @@
+.venv/
+.hga-env/
+results/
+__pycache__/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+workspace/
+runs/
+.env
+.hga-pbmc-env/
+.bench-scanpy-latest/

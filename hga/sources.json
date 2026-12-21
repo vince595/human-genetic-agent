@@ -1,0 +1,32 @@
+[
+  {
+    "name": "GEUVADIS.445_samples.covariates.txt",
+    "url": "https://raw.githubusercontent.com/broadinstitute/tensorqtl/0c4db65a0cdc47f3b824ae530b89d270ef5e0096/example/data/GEUVADIS.445_samples.covariates.txt",
+    "sha256": "9272de9fff68985b34f78fbdb5c4e393ae776949f70d2463b04d8c4bd94a27cf"
+  },
+  {
+    "name": "GEUVADIS.445_samples.expression.bed.gz",
+    "url": "https://raw.githubusercontent.com/broadinstitute/tensorqtl/0c4db65a0cdc47f3b824ae530b89d270ef5e0096/example/data/GEUVADIS.445_samples.expression.bed.gz",
+    "sha256": "2e05f173907e4ba1e9fa4d5c5ad5389d2852f5aaf0eda72dc5c9d6865a80f562"
+  },
+  {
+    "name": "GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.pgen",
+    "url": "https://raw.githubusercontent.com/broadinstitute/tensorqtl/0c4db65a0cdc47f3b824ae530b89d270ef5e0096/example/data/GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.pgen",
+    "sha256": "71b72570eb7326ae97084a7b2576cf759e269800001636c5dc51318943465173"
+  },
+  {
+    "name": "GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.psam",
+    "url": "https://raw.githubusercontent.com/broadinstitute/tensorqtl/0c4db65a0cdc47f3b824ae530b89d270ef5e0096/example/data/GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.psam",
+    "sha256": "e8e757f42399bd7ee7065f365a4b3e7c5134170b71219ad5280331efb3bc14a4"
+  },
+  {
+    "name": "GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.pvar",
+    "url": "https://raw.githubusercontent.com/broadinstitute/tensorqtl/0c4db65a0cdc47f3b824ae530b89d270ef5e0096/example/data/GEUVADIS.445_samples.GRCh38.20170504.maf01.filtered.nodup.chr18.pvar",
+    "sha256": "98ce39cf8cb71f7d2080d1577315780aaf0d2d4748c9e6a8ccfd9cb642d89ba8"
+  },
+  {
+    "name": "pbmc3k_raw.h5ad",
+    "url": "https://falexwolf.de/data/pbmc3k_raw.h5ad",
+    "sha256": "89a96f1beaa2dd83a687666d3f19a4513ac27a2a2d12581fcd77afed7ea653a1"
+  }
+]
