@@ -1,6 +1,6 @@
 ---
 name: human-genetic-agent
-description: Plan, run and audit registered human statistical genetics studies with HGA. Use for GWAS summary QC, cis-QTL scans, allele alignment, GCTA GRM/GREML/COJO, GCTB SBayesR, PLINK input conversion, tensorQTL, SMR/HEIDI, coloc, Scanpy QC/pseudobulk, and public rsID lookup. Supports Chinese and English research requests.
+description: Plan, run and audit registered human statistical genetics studies with HGA. Use for rare variant burden tests, RVTESTS, GWAS summary QC, cis-QTL scans, allele alignment, GCTA GRM/GREML/COJO, GCTB SBayesR, PLINK input conversion, tensorQTL, SMR/HEIDI, coloc, Scanpy QC/pseudobulk, and public rsID lookup. Supports Chinese and English research requests.
 ---
 
 Use the HGA MCP tools or installed `hga` CLI. A configured workspace contains `studies/<id>.json`. When the user names a workspace, pass `--root <workspace>` before the CLI subcommand.
@@ -12,6 +12,8 @@ Use the HGA MCP tools or installed `hga` CLI. A configured workspace contains `s
 
 Choose tasks by scientific question.
 
+- Choose `burden` for explicit variant memberships and EA dosages. Confirm the registered model, frequency threshold, allele coding and independent samples. Linear uses summed dosages and optional covariates. Fisher needs hard calls, 0/1 outcomes and no covariates.
+- Choose `rvtests` for indexed, prefiltered VCF intervals. Confirm the MAF threshold, outcome and requested test. CMC and Zeggini allow covariates. exactCMC is unadjusted case-control only. Do not silently substitute one model for another. Report tested and skipped sets, the BH family and aggregate results. Keep genotypes, rare carrier counts and local logs private. See docs/BURDEN.md.
 - `gwas` produces summary QC, a COJO-format table, Manhattan and QQ plots. Check allele-frequency definition, effect scale, build and Wald discrepancies. `gwaslab` also runs GWASLab basic QC and lead selection.
 - `cis_qtl` assumes independent samples and quantitative phenotypes. Report tested pairs, covariates, window if known, nominal P and pair-level BH. A claim about significant genes needs separate feature-level inference.
 - `align` maps QTL effects to the GWAS effect allele. Check counts of absent, conflicting and palindromic records before comparing. Shared direction alone cannot establish colocalization or causality.

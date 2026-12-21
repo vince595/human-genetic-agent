@@ -1,21 +1,21 @@
 # Installation and verification
 
-[Back to HGA](../README.md) · [Private release](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.7)
+[Back to HGA](../README.md) · [Private release](https://github.com/vince595/human-genetic-agent/releases/tag/v0.3.0)
 
 ## Pick an installation
 
-- **Try the synthetic demo:** on Linux, Windows or macOS install Python 3.12; download and extract `HGA-0.2.7-source.zip`, then run `python start.py` from its `HGA/` directory. No Docker, R, external genetics executables or account keys are needed.
+- **Try the synthetic demo:** on Linux, Windows or macOS install Python 3.12; download and extract `HGA-0.3.0-source.zip`, then run `python start.py` from its `HGA/` directory. No Docker, R, external genetics executables or account keys are needed.
 - **Install the CLI:** download the wheel from the release and use the platform commands below. Pass `--root` before the subcommand; select a directory you can write to.
 - **Run with the latest pinned backends:** use native Linux x86-64 (recommended for research data), or use the provided Linux/amd64 Compose configuration. On Windows, use a Linux x86-64 WSL2 distribution or Docker Desktop in Linux-container mode. On Intel macOS, Docker Desktop runs the Linux image; Apple Silicon uses amd64 emulation. This is not a claim of native macOS/Windows parity for every analysis.
 - **Run single-cell QC:** use a separate Python 3.13 environment; do not combine the `tensor` and `singlecell` extras in one environment.
 
-Check the downloaded asset against `HGA-0.2.7-SHA256SUMS.txt`. Use `sha256sum FILENAME` on Linux, `shasum -a 256 FILENAME` on macOS, or `Get-FileHash FILENAME -Algorithm SHA256` in PowerShell.
+Check the downloaded asset against `HGA-0.3.0-SHA256SUMS.txt`. Use `sha256sum FILENAME` on Linux, `shasum -a 256 FILENAME` on macOS, or `Get-FileHash FILENAME -Algorithm SHA256` in PowerShell.
 
 ### Linux or macOS: CLI in a virtual environment
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/python -m pip install ./human_genetic_agent-0.2.7-py3-none-any.whl
+.venv/bin/python -m pip install ./human_genetic_agent-0.3.0-py3-none-any.whl
 .venv/bin/hga --root ./workspace demo
 ```
 
@@ -25,7 +25,7 @@ A source checkout also supports `.venv/bin/python -m pip install .`, from the re
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\human_genetic_agent-0.2.7-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\human_genetic_agent-0.3.0-py3-none-any.whl
 .\.venv\Scripts\hga.exe --root .\workspace demo
 ```
 
@@ -36,7 +36,7 @@ These commands do not require PowerShell activation or global policy changes. If
 In the Python 3.12 environment, install the `tensor` extra and explicitly fetch the pinned external tools. Install R and its `coloc` package for the coloc workflow; OSCA needs the system library `libuuid.so.1` (package `libuuid1` on Debian/Ubuntu).
 
 ```sh
-.venv/bin/python -m pip install './human_genetic_agent-0.2.7-py3-none-any.whl[tensor]'
+.venv/bin/python -m pip install './human_genetic_agent-0.3.0-py3-none-any.whl[tensor]'
 .venv/bin/hga fetch-tools --full
 Rscript -e 'stopifnot(requireNamespace("coloc", quietly = TRUE))'
 .venv/bin/hga --root ./workspace bench --suite geuvadis-full
@@ -68,7 +68,7 @@ On Windows the launcher can also be called as `py -3.12 start.py full`. The firs
 
 ```sh
 python3.13 -m venv .venv-sc
-.venv-sc/bin/python -m pip install './human_genetic_agent-0.2.7-py3-none-any.whl[singlecell]'
+.venv-sc/bin/python -m pip install './human_genetic_agent-0.3.0-py3-none-any.whl[singlecell]'
 .venv-sc/bin/hga --root ./workspace-sc bench --suite pbmc
 ```
 
@@ -78,7 +78,7 @@ On Windows, use `py -3.13 -m venv .venv-sc`, then `.\.venv-sc\Scripts\python.exe
 
 Copy the entire [`skills/human-genetic-agent/`](../skills/human-genetic-agent/) directory into your host's own Skill location. Keep `SKILL.md` inside that directory. Skill configuration is host-specific and independent of installing the Python command or server. The installed HGA command provides the actual execution.
 
-Install the optional local server with `python -m pip install './human_genetic_agent-0.2.7-py3-none-any.whl[server]'` within your CLI environment. In a host that accepts a JSON MCP server map, use:
+Install the optional local server with `python -m pip install './human_genetic_agent-0.3.0-py3-none-any.whl[server]'` within your CLI environment. In a host that accepts a JSON MCP server map, use:
 
 ```json
 {

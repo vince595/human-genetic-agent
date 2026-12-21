@@ -1,5 +1,6 @@
 """Only registered study files select data and authorize analysis backends."""
 
+import json
 import os
 import re
 import shutil
@@ -14,6 +15,8 @@ Build = Literal["GRCh37", "GRCh38"]
 Task = Literal[
     "gwas",
     "cis_qtl",
+    "burden",
+    "rvtests",
     "align",
     "gwaslab",
     "grm",
@@ -42,6 +45,15 @@ class Study(BaseModel):
     summary: str | None = None
     dosage: str | None = None
     traits: str | None = None
+    rvtests_vcf: str | None = None
+    rvtests_sets: str | None = None
+    rvtests_test: Literal["cmc", "zeggini", "exactCMC"] | None = None
+    rvtests_max_maf: float = Field(default=0.01, gt=0, le=0.5, allow_inf_nan=False)
+    variant_sets: str | None = None
+    burden_pheno: str | None = None
+    burden_model: Literal["linear", "fisher"] | None = None
+    burden_max_eaf: float = Field(default=0.01, gt=0, le=0.5, allow_inf_nan=False)
+    burden_min_variants: int = Field(default=1, ge=1)
     covariates: str | None = None
     qtl_build: Build | None = None
     window_bp: int = Field(default=1_000_000, ge=0, le=10_000_000)
@@ -85,6 +97,14 @@ class Study(BaseModel):
 TASKS = {
     "plink": ("PLINK BED to effect allele dosages", [], ["bfile"]),
     "gwas": ("Summary QC, Manhattan/QQ and COJO-format export", [], ["summary"]),
+    "rvtests": (
+        "RVTESTS burden on indexed VCF (CMC, Zeggini or exactCMC)", [],
+        ["rvtests_vcf", "rvtests_sets", "burden_pheno", "rvtests_test", "outcome_type"],
+    ),
+    "burden": (
+        "Rare variant burden by set (linear regression or carrier Fisher test)", [],
+        ["dosage", "variant_sets", "burden_pheno", "burden_model"],
+    ),
     "cis_qtl": ("Covariate-adjusted nominal cis-QTL scan", [], ["dosage", "traits", "qtl_build"]),
     "align": ("Orient cis-QTL effects to GWAS alleles", ["gwas", "cis_qtl"], []),
     "convert": ("Harmonized SMR query, coloc tables and tensorQTL BED", ["align"], []),
@@ -115,6 +135,7 @@ TASKS = {
                         ["input_vcf", "clinvar_vcf"]),
 }
 TOOLS = {
+    "rvtests": "rvtest",
     "plink": "plink",
     "smr": "smr",
     "coloc": "Rscript",
@@ -125,8 +146,8 @@ TOOLS = {
     "sbayesr": "gctb",
     "clawbio": "clawbio",
 }
-SUFFIXES = {"ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
-FILES = {"summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
+SUFFIXES = {"rvtests_vcf": ["", ".tbi"], "ldm": [".info", ".bin"], "bfile": [".bed", ".bim", ".fam"]}
+FILES = {"rvtests_vcf", "rvtests_sets", "variant_sets", "burden_pheno", "summary", "dosage", "traits", "covariates", "bfile", "pheno", "qcovar", "ldm", "h5ad",
          "spatial_results", "spatial_coords", "gene_list", "gene_background", "gmt", "annotated_json", "query_fasta", "reference_fasta", "input_vcf", "clinvar_vcf"}
 
 
@@ -151,13 +172,31 @@ def resolve_tasks(tasks: list[str]) -> list[str]:
     return [task for task in TASKS if task in selected]
 
 
+def study_steps(study: Study, tasks: list[str]) -> list[str]:
+    """Resolve optional genotype conversion before selecting any LD resources."""
+    steps = resolve_tasks(tasks)
+    if (
+        {"cis_qtl", "burden"}.intersection(steps)
+        and not study.dosage and "plink" in study.tasks and "plink" not in steps
+    ):
+        steps.insert(0, "plink")
+    return steps
+
+
+def _unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate study configuration field")
+    return fields
+
+
 def get_study(root: Path, name: str) -> Study:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", name):
         raise ValueError("Invalid study ID")
     path = (root / "studies" / f"{name}.json").resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file():
         raise ValueError("Unknown study ID")
-    return Study.model_validate_json(path.read_bytes())
+    return Study.model_validate(json.loads(path.read_bytes(), object_pairs_hook=_unique_fields))
 
 
 def plan(root: Path, name: str, requested: list[Task] | None = None):
@@ -166,9 +205,7 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     allowed = resolve_tasks(study.tasks)
     if requested is not None and (not requested or not set(requested) <= set(allowed)):
         raise ValueError(f"Choose a nonempty subset of the registered tasks {allowed}")
-    steps = resolve_tasks(requested or study.tasks)
-    if "cis_qtl" in steps and not study.dosage and "plink" in allowed and "plink" not in steps:
-        steps.insert(0, "plink")
+    steps = study_steps(study, requested or study.tasks)
     from .references import resolved_overrides
 
     overrides = resolved_overrides(root, study, steps)
@@ -193,7 +230,14 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
         errors.append("A cell type key requires a donor key")
     if "coloc" in steps and study.outcome_type == "quant" and not study.outcome_sd:
         errors.append("Provide outcome_sd on the GWAS phenotype scale")
-    if "cis_qtl" in steps and study.covariates:
+    if "rvtests" in steps:
+        if study.rvtests_test == "exactCMC" and (study.outcome_type != "cc" or study.covariates):
+            errors.append("exactCMC requires cc and no covariates")
+        if study.rvtests_vcf and not study.rvtests_vcf.endswith(".vcf.gz"):
+            errors.append("RVTESTS requires a bgzip .vcf.gz with adjacent .tbi")
+    if "burden" in steps and study.burden_model == "fisher" and study.covariates:
+        errors.append("Fisher burden is unadjusted. Covariates cannot be used.")
+    if {"cis_qtl", "burden", "rvtests"}.intersection(steps) and study.covariates:
         required.add("covariates")
     if "greml" in steps and study.qcovar:
         required.add("qcovar")
@@ -243,4 +287,14 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
         "network_lookup": "clawbio" in steps,
         "ready": not errors,
     }
+    if "rvtests" in steps:
+        public["rvtests_settings"] = {
+            "test": study.rvtests_test, "max_maf": study.rvtests_max_maf,
+            "outcome_type": study.outcome_type, "covariates": bool(study.covariates),
+        }
+    if "burden" in steps:
+        public["burden_settings"] = {
+            "model": study.burden_model, "max_eaf": study.burden_max_eaf,
+            "min_variants": study.burden_min_variants, "covariates": bool(study.covariates),
+        }
     return public, study, paths, binaries

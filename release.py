@@ -40,6 +40,9 @@ def archive_file(archive, path, name):
 
 def build(out):
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    from hga import __version__
+    if version != __version__:
+        raise ValueError("Package and CLI versions differ")
     wheel_name = f"human_genetic_agent-{version}-py3-none-any.whl"
     source_name = f"HGA-{version}-source.zip"
     out.mkdir(parents=True, exist_ok=True)
@@ -69,7 +72,7 @@ def build(out):
             assert check.testzip() is None and len(check.namelist()) == len(paths) + 1
         with ZipFile(wheel) as check:
             assert check.testzip() is None
-            assert all(f"hga/{n}" in check.namelist() for n in ("sources.json", "coloc.R", "bench.py", "gsmap.py", "research.py", "regional_plot.py", "spatial_plot.py", "human_alignment.py", "human_vcf.py", "pgx_catalog.py", "references.py", "reference_cache.py", "reference_assets.json"))
+            assert all(f"hga/{n}" in check.namelist() for n in ("burden.py", "rvtests.py", "sources.json", "coloc.R", "bench.py", "gsmap.py", "research.py", "regional_plot.py", "spatial_plot.py", "human_alignment.py", "human_vcf.py", "pgx_catalog.py", "references.py", "reference_cache.py", "reference_assets.json"))
         sums = stage / f"HGA-{version}-SHA256SUMS.txt"
         sums.write_text("".join(
             f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n" for f in (bundle, wheel)

@@ -4,22 +4,27 @@ import os
 import sys
 from pathlib import Path
 
+from . import __version__
 from .agent import act, catalog, propose
-from .demo import generate
+from .demo import generate, generate_burden
 from .engine import verify
 from .plan import TASKS
 
 
 def main():
     parser = argparse.ArgumentParser(prog="hga")
+    parser.add_argument("--version", action="version", version=f"HGA {__version__}")
     parser.add_argument("--root", type=Path, default=Path(os.getenv("HGA_WORKSPACE", "workspace")))
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("demo", help="Generate a synthetic workspace and run the native demo")
+    demo = commands.add_parser("demo", help="Generate and run synthetic studies")
+    demo.add_argument("--burden", action="store_true", help="Create both burden examples and run linear")
     commands.add_parser("list", help="List studies and actions")
     fetch = commands.add_parser(
         "fetch-tools", help="Install checksum-pinned PLINK binaries in this environment"
     )
-    fetch.add_argument(
+    fetch_group = fetch.add_mutually_exclusive_group()
+    fetch_group.add_argument("--rvtests", action="store_true", help="Install only RVTESTS 2.1.0")
+    fetch_group.add_argument(
         "--full", action="store_true", help="Include Linux x86_64 GCTA, OSCA, GCTB and SMR"
     )
     bench = commands.add_parser("bench", help="Run the public-data development benchmark")
@@ -122,7 +127,12 @@ def main():
         if args.command == "fetch-tools":
             from .fetch import fetch_tools
 
-            print(json.dumps(fetch_tools(args.full), indent=2))
+            if args.rvtests:
+                from .fetch import fetch_rvtests
+
+                print(json.dumps(fetch_rvtests(), indent=2))
+            else:
+                print(json.dumps(fetch_tools(args.full), indent=2))
             return 0
         if args.command == "bench":
             from .bench import benchmark
@@ -203,8 +213,12 @@ def main():
         elif args.command == "verify":
             result = verify(root, args.run_id)
         elif args.command == "demo":
-            generate(root)
-            result = act(root, "demo", None, True)
+            if args.burden:
+                generate_burden(root)
+                result = act(root, "demo-burden", None, True)
+            else:
+                generate(root)
+                result = act(root, "demo", None, True)
         elif args.command == "ask":
             result = propose(root, args.study, args.question)
         else:

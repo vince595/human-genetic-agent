@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 — private research preview
+- Added `burden` for rare allele dosage regression and carrier Fisher tests with explicit set membership, allele checks, per-variant QC, skipped-set reasons and BH adjustment.
+- Added optional `rvtests` for indexed VCFs with CMC, Zeggini and exactCMC. Includes a checksum-pinned installer for Windows x64 and Linux x86-64, registered inputs, local logs and result checks.
+- Run `python start.py demo --burden` and `python start.py run demo-burden-cc` for the synthetic examples. See docs/BURDEN.md for the study schema, assumptions and integration checks.
+- Added version reporting, duplicate study key rejection, model-aware planning and configuration drift reporting. Unified PLINK dependency planning and updated CLI, HTTP, MCP and release validation.
+
 ## v0.2.7 — private research preview
 - Added task-derived and bilingual keyword-based reference planning for all twenty registered workflows and selected standalone recipes.
 - Added declared-path checks, a workspace resource index, a checksum-verified local-first public asset cache, and read-only cache reuse during normal analysis.

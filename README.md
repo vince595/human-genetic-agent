@@ -1,14 +1,25 @@
 # Human Genetic Agent (HGA)
 
-Auditable workflows for human statistical genetics. HGA checks study inputs, runs registered analyses and records which tools, files and parameters produced the results.
+HGA runs local human statistical genetics workflows from registered study files. A CLI, MCP server and HTTP API share one planner. Each run records input hashes, tool versions, parameters and outputs for review.
 
-**v0.2.7 · private research preview · not for clinical use**
+**v0.3.0 · private research preview · not for clinical use**
 
-[Download v0.2.7](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.7) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md) · [Plotting & integration coverage](docs/PLOTS-AND-RESEARCH.md) · [Human-reference tools](docs/HUMAN-REFERENCE.md) · [Reference manager](docs/REFERENCE-MANAGER.md)
+[Download v0.3.0](https://github.com/vince595/human-genetic-agent/releases/tag/v0.3.0) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md) · [Plotting & integration coverage](docs/PLOTS-AND-RESEARCH.md) · [Human-reference tools](docs/HUMAN-REFERENCE.md) · [Reference manager](docs/REFERENCE-MANAGER.md)
 
 ## Quick start
 
-Install Python **3.12** (recommended), download `HGA-0.2.7-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
+**New in v0.3.0** · [Rare variant burden tests](docs/BURDEN.md) from dosage matrices or indexed VCFs. Try both built-in models on 400 synthetic samples from the source directory.
+
+```sh
+python start.py demo --burden
+python start.py run demo-burden-cc
+```
+
+The first command creates two studies and runs the quantitative example. The second runs a carrier test. Each should report two tested sets and one skipped set. To repeat the first analysis, run `python start.py run demo-burden`. Optional RVTESTS installation uses `python start.py fetch-tools --rvtests`.
+
+### Standard GWAS and cis-QTL demo
+
+Install Python **3.12** (recommended), download `HGA-0.3.0-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
 
 ```sh
 python start.py
@@ -17,7 +28,7 @@ python start.py
 Use `py -3.12 start.py` on Windows or `python3.12 start.py` if your system does not provide a `python` command. The launcher creates an isolated environment and runs a **synthetic** example. It does not need R, Docker or a model API key. To install the CLI in an existing virtual environment, download the wheel instead:
 
 ```sh
-python -m pip install ./human_genetic_agent-0.2.7-py3-none-any.whl
+python -m pip install ./human_genetic_agent-0.3.0-py3-none-any.whl
 hga --root ./workspace demo
 hga --root ./workspace list
 ```
@@ -30,10 +41,11 @@ hga --root ./workspace list
 
 This table describes installation paths, not certification of every external tool on every platform. The full Docker/Compose benchmark has not yet been verified end to end. Follow the [platform commands](docs/INSTALL.md) for native Linux, WSL2, Docker and a separate Python 3.13 single-cell environment. HGA is not published on PyPI.
 
-## What v0.2.7 can do
+## What v0.3.0 can do
 
 | Workflow | Built-in actions | Scope |
 | --- | --- | --- |
+| Rare variant burden | `burden`, `rvtests` | Explicit variant sets with covariate-adjusted quantitative regression or unadjusted carrier Fisher tests. Optional RVTESTS CMC, Zeggini and exactCMC on indexed VCF intervals. [Inputs and models](docs/BURDEN.md) |
 | GWAS and genotype preparation | `gwas`, `plink`, `gwaslab` | Summary QC, Manhattan/QQ plots, PLINK BED dosage export, COJO-format output; optional GWASLab Agent QC and marginal leads. PLINK 2 is also used by the benchmark. |
 | Molecular QTL and harmonization | `cis_qtl`, `tensorqtl`, `align`, `convert` | Covariate-adjusted nominal cis-QTL, independent tensorQTL cross-check, sample and allele alignment, and exports for tensorQTL, SMR and coloc. Pair-level BH is not eGene FDR. No automated liftover. |
 | Quantitative genetics | `grm`, `greml`, `cojo`, `sbayesr` | GCTA GRM, quantitative univariate GREML and COJO; GCTB SBayesR with matching LD. SBayesR smoke tests do not establish convergence or predictive utility. |
@@ -48,10 +60,10 @@ This table describes installation paths, not certification of every external too
 
 In addition to the three registered GCTA workflows, Windows-hosted Linux smoke tests ran sparse GRM, quantitative fastGWA, bivariate GREML, HE regression and PCA. **Binary fastGWA-GLMM timed out and is not validated.** OSCA smoke tests produced BOD, ORM, OREML, MOA and MOMENT outputs (240 synthetic samples and 400 features). These are functional checks, not independent scientific validation. The [benchmark notes](docs/benchmark-v022.md) distinguish numeric comparisons, public-data smoke tests and work not yet done.
 
-## One Skill, four MCP tools, twenty analysis actions
+## Connect an agent
 
 - **CLI**: `hga` is the standalone program. Register a study, plan the steps, run them and verify the resulting manifest. The optional offline `hga ask` shortcut recognizes supported English and Chinese keywords; it is not an LLM.
-- **Agent Skill**: [`human-genetic-agent`](skills/human-genetic-agent/SKILL.md) is the single Skill shipped here. Install the complete Skill folder in a compatible host if you want its workflow guidance. The Skill does not install HGA or dependencies. The twenty actions in the table are **not** twenty individually installed Skills; GWASLab Agent and ClawBio are optional integrations, not bundled Skills.
+- **Agent Skill**: [`human-genetic-agent`](skills/human-genetic-agent/SKILL.md) is the single Skill shipped here. Install the complete Skill folder in a compatible host if you want its workflow guidance. The Skill does not install HGA or dependencies. Run `hga list` for the live catalog of 22 actions. GWASLab Agent and ClawBio are optional integrations.
 - **MCP**: the optional local stdio server exposes `list_studies`, `plan_study`, `prepare_references` and `run_study`. An MCP-compatible host provides the model and invokes registered operations. See the [installation guide](docs/INSTALL.md#agent-skill-mcp-and-http) for a configuration example.
 - **HTTP**: the optional local API exposes `/catalog`, `/plan` and `/run`. This release does not include a hosted service or multi-user data governance.
 
@@ -60,7 +72,7 @@ In addition to the three registered GCTA workflows, Windows-hosted Linux smoke t
 Register `workspace/studies/<study-id>.json` and keep its inputs inside that workspace. To inspect a generated example and its execution contract:
 
 ```sh
-hga --root ./workspace demo
+hga --version
 hga --root ./workspace plan demo
 hga --root ./workspace run demo
 hga --root ./workspace verify RUN_ID

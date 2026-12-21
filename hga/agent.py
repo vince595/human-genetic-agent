@@ -20,6 +20,8 @@ def catalog(root: Path):
 
 # Offline conversational shortcut. Complex requests can be planned by a host model via MCP.
 INTENTS = {
+    "rvtests": r"rvtests?|exactcmc|zeggini|(?<![a-z])cmc(?![a-z])",
+    "burden": r"burden|(?:基因|变异)?负荷(?:分析|检验|测试)?|罕见变异聚合",
     "plink": r"plink(?!2)",
     "convert": r"格式转换|convert",
     "tensorqtl": r"tensorqtl",
@@ -43,21 +45,55 @@ INTENTS = {
 }
 
 
+def match_tasks(question: str) -> list[str]:
+    """Use the same intent boundaries for resource planning and execution proposals."""
+    if re.search(r"不做|不运行|不进行|不需要|不要|排除|without|exclude|don['’]t|\b(no|not|skip|avoid)\b", question):
+        raise ValueError("Use positive task names or an explicit task list")
+    if (re.search(INTENTS["burden"], question) or re.search(INTENTS["rvtests"], question)) and re.search(
+        r"skat|firth|logistic|逻辑回归|混合模型|mixed.model|(?<!un)weighted|加权", question
+    ):
+        raise ValueError("Requested burden method is unsupported")
+    # Keep human sequence alignment distinct from GWAS/QTL allele alignment.
+    allele_query = re.sub(r"align.human", "", question)
+    matched = [
+        k for k, pattern in INTENTS.items()
+        if re.search(pattern, allele_query if k == "align" else question)
+    ]
+    if "rvtests" in matched and "burden" in matched:
+        matched.remove("burden")
+    return matched
+
+
 def propose(root: Path, name: str, question: str):
     question = question.casefold()
     if re.search(
-        r"trans[-_ ]?qtl|因果|孟德尔|置换|permutation|finemapp|fine[- ]map|精细定位|ldsc|sbayesrc|不要|排除|without|exclude",
+        r"trans[-_ ]?qtl|因果|孟德尔|置换|permutation|finemapp|fine[- ]map|精细定位|ldsc|sbayesrc",
         question,
     ):
         raise ValueError(
             "This request requires further planning. Use the host agent and the action catalog."
         )
-    tasks = [k for k, pattern in INTENTS.items() if re.search(pattern, question)]
+    tasks = match_tasks(question)
     if not tasks:
         raise ValueError(
             "No supported action recognized. Use 'hga list' to inspect available actions."
         )
-    return plan(root, name, tasks)[0]
+    proposal = plan(root, name, tasks)[0]
+    if "rvtests" in tasks:
+        settings = proposal["rvtests_settings"]
+        methods = re.findall(r"exactcmc|zeggini|(?<![a-z])cmc(?![a-z])", question)
+        if any(m != (settings["test"] or "").casefold() for m in methods):
+            raise ValueError("Requested RVTESTS method conflicts with registered study")
+        if (re.search(r"定量|quantitative", question) and settings["outcome_type"] != "quant"
+                or re.search(r"病例|二分类|binary|case.control", question) and settings["outcome_type"] != "cc"):
+            raise ValueError("Requested RVTESTS outcome conflicts with registered study")
+    if "burden" in tasks:
+        model = proposal["burden_settings"]["model"]
+        for pattern, expected in [(r"fisher|case.control|病例|二分类|binary", "fisher"),
+                                  (r"linear|quantitative|定量|线性", "linear")]:
+            if re.search(pattern, question) and model != expected:
+                raise ValueError("Requested burden model conflicts with registered study")
+    return proposal
 
 
 def act(root: Path, name: str, tasks: list[Task] | None, execute: bool):

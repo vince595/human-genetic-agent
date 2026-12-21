@@ -34,7 +34,11 @@ def verify(root: Path, run_id: str):
     audit = json.loads(manifest.read_bytes())
     if audit.get("status") != "completed" or audit["run_id"] != run_id:
         raise ValueError("Expected a completed run with a matching ID")
-    _, study, paths, binaries = plan(root, audit["study"], audit["steps"])
+    try:
+        _, study, paths, binaries = plan(root, audit["study"], audit["steps"])
+    except (ValueError, OSError):
+        # A removed study or revoked action cannot authorize a fresh plan.
+        return {"run_id": run_id, "verified": False, "changes": ["configuration"]}
     changes = []
     if study != Study.model_validate(audit["config"]):
         changes.append("configuration")
@@ -99,6 +103,18 @@ def review(metrics):
         notes.append(
             "Some reported P values differ >10-fold from a normal Wald test. Check flags.tsv and model type."
         )
+    if "rvtests" in metrics:
+        notes.append(
+            "RVTESTS uses cohort MAF and interval membership. Check rvtests.tsv, the raw "
+            "association file and rv.log for missing sets, warnings and phenotype coding."
+        )
+    if "burden" in metrics:
+        notes.append(
+            "Inspect burden.tsv and burden_variants.tsv for skipped sets and EA frequency filters. "
+            "BH covers tested sets in this run. Check sample independence and effect directions."
+        )
+        if metrics["burden"]["model"] == "fisher":
+            notes.append("Unadjusted carrier Fisher test. Review ancestry, batch and zero cells.")
     if "cis_qtl" in metrics:
         notes.append(
             "BH covers all tested pairs together. Feature-level permutation inference requires a separate analysis."
@@ -183,6 +199,14 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
         for step in public["steps"]:
             if step == "gwas":
                 summary, result = gwas(paths["summary"], stage)
+            elif step == "rvtests":
+                from .rvtests import run_rvtests
+
+                result = run_rvtests(paths, study, binaries["rvtest"], stage, commands)
+            elif step == "burden":
+                from .burden import burden
+
+                result = burden(analysis_paths, study, stage)
             elif step == "cis_qtl":
                 qtl, result = cis_qtl(analysis_paths, study.window_bp, stage)
             elif step == "convert":

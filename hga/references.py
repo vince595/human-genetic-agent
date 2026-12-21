@@ -10,8 +10,14 @@ import hashlib
 POLICY = {
     "summary": ("study", "GWAS summary with SNP, CHR, POS, EA, NEA, EAF, BETA, SE, P, N"),
     "dosage": ("study", "Effect-allele dosage with sample IDs; registered PLINK can generate this"),
+    "rvtests_vcf": ("study", "QCed BGZF .vcf.gz with adjacent Tabix .tbi"),
+    "rvtests_sets": ("study", "RVTESTS set names and chrom:start-end intervals"),
+    "rvtests_test": ("parameter", "cmc, zeggini or exactCMC"),
+    "variant_sets": ("study", "Prespecified SET, SNP, EA, NEA membership table"),
+    "burden_pheno": ("study", "One phenotype with IID and Y, matched to genotype samples"),
+    "burden_model": ("parameter", "linear for quantitative Y or fisher for unadjusted 0/1 status"),
     "traits": ("study", "Measured expression/phenotype with matching sample IDs"),
-    "covariates": ("study", "Numerical cis-QTL covariates indexed by matching IID"),
+    "covariates": ("study", "Numerical covariates indexed by matching IID"),
     "pheno": ("study", "FID/IID and trait value matching the PLINK cohort"),
     "qcovar": ("study", "FID/IID and numeric GREML covariates"),
     "h5ad": ("study", "Local AnnData with raw counts and applicable labels"),
@@ -227,12 +233,12 @@ def resolved_overrides(root, study, steps, rows=None):
 
 
 def _parse_question(question):
-    from .agent import INTENTS
+    from .agent import match_tasks
     if not question or len(question) > 1500 or re.search(IGNORED_PATTERNS, question, re.I):
         raise ValueError("Use a short positive task description or choose exact --task entries")
     q = question.casefold()
     extras = [v for pattern, v in SPECIAL.values() if re.search(pattern, q)]
-    tasks = [task for task, pattern in INTENTS.items() if re.search(pattern, q)]
+    tasks = match_tasks(q)
     if "gcta_native" in extras and set(tasks) & {"grm", "greml", "cojo"}:
         extras.remove("gcta_native")
     if "gsmap_run" in extras and ("spatial_plot" in tasks or re.search(r"只画|重画|出图|plot only|既有|已有|only plot", q)):
@@ -253,7 +259,7 @@ def _parse_question(question):
 
 def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None, download=False, budget_mib=512):
     """Describe required resources; only explicitly enabled, built-in public assets can download."""
-    from .plan import Study, TASKS, TOOLS, SUFFIXES, executable, get_study, resolve_tasks
+    from .plan import Study, TASKS, TOOLS, SUFFIXES, executable, get_study, resolve_tasks, study_steps
 
     root = Path(root).resolve()
     if not root.is_dir():
@@ -292,7 +298,7 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
         raise ValueError("Requested actions are not registered for this study")
     if not (selected or extras) and study:
         selected = study.tasks
-    steps = resolve_tasks(selected)
+    steps = study_steps(study, selected) if study else resolve_tasks(selected)
     study = study or Study(tasks=selected or ["gwas"], build=build)
     build = study.build or build
     if build and not study.build:
@@ -330,11 +336,9 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
     for step in steps:
         for key in TASKS[step][2]:
             required.setdefault(key, []).append(step)
-    if "cis_qtl" in steps and not study.dosage and study_id and "plink" in resolve_tasks(study.tasks) and "plink" not in steps:
-        steps.insert(0, "plink")
-        required.setdefault("bfile", []).append("plink")
-    if "cis_qtl" in steps and study.covariates:
-        required.setdefault("covariates", []).append("cis_qtl")
+    for step in ("cis_qtl", "burden", "rvtests"):
+        if step in steps and study.covariates:
+            required.setdefault("covariates", []).append(step)
     if "greml" in steps and study.qcovar:
         required.setdefault("qcovar", []).append("greml")
     if "plink" in steps and "dosage" in required and not study.dosage:

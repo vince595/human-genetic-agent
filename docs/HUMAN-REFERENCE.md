@@ -1,4 +1,4 @@
-# Human reference tools · HGA v0.2.7
+# Human reference tools
 
 These tools are for research use. Do not upload participant FASTA/VCF files to third-party models. For work through MCP only authorize local files registered inside the workspace. HGA does not infer disease, therapy, dose, metabolizer status, or design genetic perturbations.
 

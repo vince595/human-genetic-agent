@@ -5,6 +5,7 @@ import json
 import platform
 import shutil
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -124,6 +125,36 @@ WINDOWS = {
         "plink2.exe",
     ),
 }
+
+
+def fetch_rvtests():
+    """Install a single verified upstream executable only on explicit request."""
+    if platform.machine().lower() not in {"x86_64", "amd64"}:
+        raise ValueError("Supply a compatible rvtest via HGA_RVTEST")
+    if sys.platform == "win32":
+        asset, name = "rvtests_windows32.zip", "rvtest.exe"
+        sha = "7edeef6aff3518f74721b4e69657177e5a0f8c2e6dceea134dd8783b371b4e5a"
+    elif sys.platform == "linux":
+        asset, name = "rvtests_linux64.tar.gz", "rvtest"
+        sha = "516637f08edeadf0bd7c0277ad2b5badc4e80e416b7c8b5cf4bc1a243405455e"
+    else:
+        raise ValueError("Supply a compatible rvtest via HGA_RVTEST")
+    dest = Path(sys.prefix) / "hga-tools"
+    dest.mkdir(exist_ok=True)
+    url = "https://github.com/zhanxw/rvtests/releases/download/v2.1.0/" + asset
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        archive = download(url, sha, Path(tmp) / asset)
+        candidate = Path(tmp) / name
+        member = "executable/" + name
+        if asset.endswith(".zip"):
+            with zipfile.ZipFile(archive) as z:
+                candidate.write_bytes(z.read(member))
+        else:
+            with tarfile.open(archive, "r:gz") as tar:
+                candidate.write_bytes(tar.extractfile(member).read())
+        candidate.chmod(0o755)
+        candidate.replace(dest / name)
+    return {"rvtest": str(dest / name), "release": "v2.1.0", "archive_sha256": sha}
 
 
 def fetch_tools(all_tools):

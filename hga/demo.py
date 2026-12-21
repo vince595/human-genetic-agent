@@ -26,6 +26,8 @@ def generate(root: Path):
     root = root.resolve()
     data = root / "demo-data"
     studies = root / "studies"
+    if not studies.resolve().is_relative_to(root):
+        raise ValueError("Studies directory outside workspace")
     studies.mkdir(parents=True, exist_ok=True)
     if any((studies / f"{name}.json").exists() for name in ["demo", "demo-gcta", "demo-gwaslab"]):
         raise ValueError("Demo studies exist. Run 'hga run demo' or choose another workspace.")
@@ -97,4 +99,53 @@ def generate(root: Path):
         "demo-gwaslab": dict(base, tasks=["gwaslab"]),
     }
     for name, config in configs.items():
-        (studies / f"{name}.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
+        with (studies / f"{name}.json").open("x", encoding="utf-8") as stream:
+            json.dump(config, stream, indent=2)
+
+
+def generate_burden(root: Path):
+    """Independent example so existing GWAS workspaces can add the new studies."""
+    root = root.resolve()
+    data = root / "demo-burden-data"
+    studies = root / "studies"
+    if not studies.resolve().is_relative_to(root):
+        raise ValueError("Studies directory outside workspace")
+    studies.mkdir(parents=True, exist_ok=True)
+    if data.exists() or any((studies / f"demo-burden{s}.json").exists() for s in ("", "-cc")):
+        raise ValueError("Burden demo exists. Use 'hga run demo-burden' or a fresh workspace.")
+    data.mkdir()
+    rng = np.random.default_rng(931)
+    n = 400
+    samples = [f"B{i:03d}" for i in range(n)]
+    calls = np.zeros((7, n), dtype=int)
+    for row in calls[:-1]:
+        row[rng.choice(n, size=7, replace=False)] = 1
+    calls[-1, :100] = 1
+    variants = pd.DataFrame({
+        "SNP": [f"v{i}" for i in range(len(calls))], "CHR": 1,
+        "POS": np.arange(100, 107), "EA": "A", "NEA": "G",
+    })
+    pd.concat([variants, pd.DataFrame(calls, columns=samples)], axis=1).to_csv(
+        data / "dosage.tsv", index=False, sep="\t"
+    )
+    groups = variants.assign(SET=["A"] * 3 + ["B"] * 3 + ["common"])
+    groups[["SET", "SNP", "EA", "NEA"]].to_csv(data / "sets.tsv", index=False, sep="\t")
+    cov = rng.normal(size=n)
+    score = calls[:3].sum(axis=0)
+    y = 1.2 * score + cov + rng.normal(size=n)
+    status = rng.binomial(1, np.where(score > 0, 0.7, 0.25))
+    pd.DataFrame({"IID": samples, "PC1": cov}).to_csv(data / "cov.tsv", index=False, sep="\t")
+    for suffix, model, trait in [("", "linear", y), ("-cc", "fisher", status)]:
+        filename = f"pheno{suffix}.tsv"
+        pd.DataFrame({"IID": samples, "Y": trait}).iloc[::-1].to_csv(
+            data / filename, index=False, sep="\t"
+        )
+        config = dict(
+            synthetic=True, tasks=["burden"], build="GRCh38", burden_model=model,
+            dosage=f"{data.name}/dosage.tsv", variant_sets=f"{data.name}/sets.tsv",
+            burden_pheno=f"{data.name}/{filename}",
+        )
+        if model == "linear":
+            config["covariates"] = f"{data.name}/cov.tsv"
+        with (studies / f"demo-burden{suffix}.json").open("x", encoding="utf-8") as stream:
+            json.dump(config, stream, indent=2)
