@@ -25,3 +25,7 @@ Choose tasks by scientific question.
 - `smr` and `coloc` use harmonized regional statistics, not posterior GCTB effects or the COJO lead-only subset. Report prior assumptions, ancestry and reference LD. Do not interpret HEIDI non-rejection as proof of shared causality.
 - `single_cell` requires a raw integer counts matrix. If performing pseudobulk, use verified biological donor keys and cell-type labels.
 For unsupported analyses, name the missing method precisely. Never substitute a different effect estimate or count a planned tool as an executed result.
+
+## Optional spatial GWAS
+
+Official gsMap is a separate local CLI integration, not an MCP task or a second bundled Skill. On x86-64 Linux, use `hga gsmap check` to verify the workspace environment, `hga gsmap install` only on explicit request, and `hga gsmap run -- quick_mode --help` for upstream options. Spatial inputs, GWAS and compatible references must be supplied by the user. Do not describe this as bgsmap or as rare-variant burden analysis.

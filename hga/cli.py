@@ -41,9 +41,19 @@ def main():
     native.add_argument("--job-dir", type=Path)
     native.add_argument("tool", choices=["gcta", "osca"])
     native.add_argument("flags", nargs=argparse.REMAINDER)
+    spatial = commands.add_parser("gsmap", help="Install and run the official gsMap GWAS–spatial CLI (Linux)")
+    spatial_actions = spatial.add_subparsers(dest="spatial_action", required=True)
+    spatial_actions.add_parser("install", help="Install gsMap in a workspace-local CPU environment")
+    spatial_actions.add_parser("check", help="Print the installed gsMap version")
+    spatial_run = spatial_actions.add_parser("run", help="Pass explicit arguments to the upstream CLI")
+    spatial_run.add_argument("gsmap_flags", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     root = args.root.resolve()
     try:
+        if args.command == "gsmap":
+            from .gsmap import dispatch
+
+            return dispatch(root, args.spatial_action, getattr(args, "gsmap_flags", []))
         if args.command == "native":
             from .native import run_native
 

@@ -2,13 +2,13 @@
 
 Auditable workflows for human statistical genetics. HGA checks study inputs, runs registered analyses and records which tools, files and parameters produced the results.
 
-**v0.2.3 · private research preview · not for clinical use**
+**v0.2.4 · private research preview · not for clinical use**
 
-[Download v0.2.3](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.3) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md)
+[Download v0.2.4](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.4) · [Installation guide](docs/INSTALL.md) · [中文说明](docs/README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Benchmarks](docs/benchmark-v022.md)
 
 ## Quick start
 
-Install Python **3.12** (recommended), download `HGA-0.2.3-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
+Install Python **3.12** (recommended), download `HGA-0.2.4-source.zip` from the release and extract it. Run the following in the extracted `HGA/` directory:
 
 ```sh
 python start.py
@@ -17,7 +17,7 @@ python start.py
 Use `py -3.12 start.py` on Windows or `python3.12 start.py` if your system does not provide a `python` command. The launcher creates an isolated environment and runs a **synthetic** example. It does not need R, Docker or a model API key. To install the CLI in an existing virtual environment, download the wheel instead:
 
 ```sh
-python -m pip install ./human_genetic_agent-0.2.3-py3-none-any.whl
+python -m pip install ./human_genetic_agent-0.2.4-py3-none-any.whl
 hga --root ./workspace demo
 hga --root ./workspace list
 ```
@@ -30,7 +30,7 @@ hga --root ./workspace list
 
 This table describes installation paths, not certification of every external tool on every platform. The full Docker/Compose benchmark has not yet been verified end to end. Follow the [platform commands](docs/INSTALL.md) for native Linux, WSL2, Docker and a separate Python 3.13 single-cell environment. HGA is not published on PyPI.
 
-## What v0.2.3 can do
+## What v0.2.4 can do
 
 | Workflow | Built-in actions | Scope |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ This table describes installation paths, not certification of every external too
 | QTL–GWAS integration | `smr`, `coloc` | BESD generation, SMR/HEIDI, and R `coloc.abf`. HEIDI is not proof of causality; coloc uses a single causal variant per trait in the region. Use harmonized regional statistics, not COJO lead-only results or SBayesR posterior effects. |
 | Single-cell | `single_cell` | Scanpy/AnnData count QC and optional donor or donor-by-cell-type pseudobulk. Not a single-cell QTL mapper. |
 | Public variant lookup | `clawbio` | Optional public GWAS lookup. With explicit opt-in, only the registered public rsID is sent to the lookup service. |
+| Spatial GWAS | `hga gsmap install`, `hga gsmap check`, `hga gsmap run -- …` | Official gsMap 1.73.8 on Linux x86-64; optional, isolated CPU setup. User-supplied spatial, GWAS and reference inputs. Not bgsmap or a separate Skill/MCP action. |
 | Direct upstream commands | `hga native gcta` and `hga native osca` | Pass official GCTA 1.95.4 and OSCA 1.22 flags directly. This interface does not add automated validation or an agent workflow for every flag. |
 
 In addition to the three registered GCTA workflows, Windows-hosted Linux smoke tests ran sparse GRM, quantitative fastGWA, bivariate GREML, HE regression and PCA. **Binary fastGWA-GLMM timed out and is not validated.** OSCA smoke tests produced BOD, ORM, OREML, MOA and MOMENT outputs (240 synthetic samples and 400 features). These are functional checks, not independent scientific validation. The [benchmark notes](docs/benchmark-v022.md) distinguish numeric comparisons, public-data smoke tests and work not yet done.

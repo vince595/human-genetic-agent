@@ -19,6 +19,19 @@ jobs:
       - run: python release.py
       - run: python -c "import zipfile,pathlib; zipfile.ZipFile(next(pathlib.Path('dist').glob('HGA-*.zip'))).extractall('unpacked')"
       - run: python unpacked/HGA/start.py
+  gsmap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python start.py gsmap install
+      - run: python start.py gsmap check | grep -Fx 'gsMap version 1.73.8'
+      - run: python start.py gsmap run -- quick_mode --help | grep -F -- '--sumstats_file'
   public_data:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "human-genetic-agent"
-version = "0.2.3"
+version = "0.2.4"
 description = "Auditable human statistical genetics workflows for human and agent callers"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,10 +1,10 @@
 # Human Genetic Agent（HGA）
 
-**v0.2.3 · GitHub 私有预览版，仅用于科研。**
+**v0.2.4 · GitHub 私有预览版，仅用于科研。**
 
-[下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.3) · [逐平台安装命令](INSTALL.md) · [English README](../README.md)
+[下载安装包](https://github.com/vince595/human-genetic-agent/releases/tag/v0.2.4) · [逐平台安装命令](INSTALL.md) · [English README](../README.md)
 
-最快的方式是安装 **Python 3.12**，下载并解压 `HGA-0.2.3-source.zip`，在解压出的 `HGA` 目录运行 `python start.py`（Windows 也可用 `py -3.12 start.py`）。默认是**合成数据示例**，不用 Docker、R 或大模型密钥。
+最快的方式是安装 **Python 3.12**，下载并解压 `HGA-0.2.4-source.zip`，在解压出的 `HGA` 目录运行 `python start.py`（Windows 也可用 `py -3.12 start.py`）。默认是**合成数据示例**，不用 Docker、R 或大模型密钥。
 
 | 平台 | 推荐方式 |
 | --- | --- |
@@ -18,3 +18,6 @@
 **有几个 Skill？**当前包内有 **1 个** [Agent Skill](../skills/human-genetic-agent/SKILL.md)，不是一项分析配一个 Skill。CLI 有 **15 个登记的分析动作**；可选的本地 MCP 服务器提供 **3 个工具**：列出研究、规划步骤、运行已登记步骤。Skill 给宿主工作指引，不安装工具；CLI 真正执行，MCP 让兼容客户端调用它。可选的 HTTP API 只供本地使用。
 
 仓库不包含受限研究数据或未发表论文材料，未发布到 PyPI。正式分析前请先核对祖源、基因组版本、样本及等位基因定义，并区分数值比对、流程实跑和独立科学验证。
+
+
+**新增空间遗传学：**可选安装官方 gsMap 1.73.8，用于 GWAS 汇总统计与空间转录组整合。Linux x86-64（含 x86-64 Windows WSL2）在 HGA 目录执行 `python start.py gsmap install`，再用 `python start.py gsmap check` 检查安装。空间数据、GWAS 汇总统计和参考文件需另行准备。gsMap 不等于 bgsmap，不新增 Skill 或 MCP 工具。
