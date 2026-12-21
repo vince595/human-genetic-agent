@@ -107,7 +107,7 @@ def saige_gene(paths, study, binaries, out, commands):
              f"--plinkFile={paths['bfile.bed'].with_suffix('')}", f"--phenoFile={out / 'saige_input.tsv'}",
              f"--phenoCol={trait}", "--sampleIDColinphenoFile=IID",
              "--traitType=" + ("binary" if study.outcome_type == "cc" else "quantitative"),
-             "--isCateVarianceRatio=TRUE", "--LOCO=FALSE", f"--nThreads={study.threads}",
+             "--isCateVarianceRatio=TRUE", "--useSparseGRMforVarRatio=TRUE", "--LOCO=FALSE", f"--nThreads={study.threads}",
              f"--outputPrefix={out / 'null_model'}"]
     if len(pheno.columns) > 3:
         first.append("--covarColList=" + ",".join(pheno.columns[3:]))
