@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import sys
 
 import pandas as pd
@@ -16,6 +18,10 @@ def studies(tmp_path, monkeypatch):
     (tmp_path / "table.txt").write_text(
         "header\n" + "".join(f"{i} " + "0.5 " * 331 + "\n" for i in range(2, 51))
     )
+    return _study(tmp_path)
+
+
+def _study(tmp_path):
     header = "SNP,CHR,POS,EA,NEA,EAF,BETA,SE,P,N\n"
     (tmp_path / "a.csv").write_text(header + "rs1,1,1,A,C,0.2,0.1,0.1,0.31731,100\n")
     (tmp_path / "b.csv").write_text(header + "rs1,1,1,C,A,0.7,-0.6,0.2,0.0027,200\n")
@@ -64,3 +70,18 @@ def test_metasoft_dependencies(tmp_path, studies, monkeypatch):
     errors = plan(tmp_path, "m")[0]["blockers"]
     for key in ("HGA_METASOFT_JAR", "HanEskinPvalueTable", "independent"):
         assert any(key in error for error in errors)
+
+@pytest.mark.skipif(os.getenv("HGA_TEST_METASOFT") != "1", reason="requires METASOFT 2.0.1 and Java")
+def test_real_metasoft(tmp_path):
+    _study(tmp_path)
+    shutil.copyfile(os.environ["HGA_TEST_RE2_TABLE"], tmp_path / "table.txt")
+    info = run(tmp_path, "m")
+    result = pd.read_csv((tmp_path / info["report"]).parent / "metasoft.tsv", sep="\t")
+    assert result.SNP.tolist() == ["rs1"]
+    row = result.iloc[0]
+    assert row.NUM_STUDY == 2
+    assert row.BETA_FE == pytest.approx(.2, abs=1e-6)
+    assert row.BETA_RE == pytest.approx(.32, abs=1e-6)
+    assert row.TAU_SQUARE == pytest.approx(.1, abs=1e-6)
+    assert 0 < row.PVALUE_RE2 < 1
+    assert verify(tmp_path, info["run_id"])["verified"]

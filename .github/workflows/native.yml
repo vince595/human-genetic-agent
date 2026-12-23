@@ -127,3 +127,52 @@ jobs:
           HGA_SAIGE_EXAMPLE="$root" HGA_RSCRIPT="$root/run-r" HGA_SAIGE_STEP1="$root/step1_fitNULLGLMM.R" \
             HGA_SAIGE_STEP2="$root/step2_SPAtests.R" python -m pytest -q tests/test_native_pipelines.py::test_saige || \
             { tail -n 45 "$root"/runs/*/saige_step*.log; exit 1; }
+
+# Synthetic multi-cohort GWAS checks
+
+  gwas_meta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[test]"
+      - name: Build METAL and stage GWAMA and METASOFT
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha=ab5d19155aa72cef5ca5d2876aea0dd6b9fcba0d
+          curl -fsSL --retry 3 "https://codeload.github.com/statgen/METAL/zip/$sha" -o metal.zip
+          unzip -q metal.zip
+          cmake -S "METAL-$sha" -B metal-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build metal-build --target metal --parallel 2
+          echo "HGA_METAL=$RUNNER_TEMP/metal-build/metal/metal" >> "$GITHUB_ENV"
+          apt-get download gwama
+          dpkg-deb --extract gwama_*.deb gwama-root
+          gwama=$(find "$RUNNER_TEMP/gwama-root/usr/bin" -type f -iname gwama -print -quit)
+          test -x "$gwama"
+          echo "HGA_GWAMA=$gwama" >> "$GITHUB_ENV"
+          sha=d4afead8c46e8e1c36b423bd0e52454884cbbc38
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/hanlab-SNU/METASOFT/$sha/repository/2.0.1/Metasoft.zip" -o metasoft.zip
+          unzip -q metasoft.zip -d metasoft
+          jar=$(find "$RUNNER_TEMP/metasoft" -type f -name Metasoft.jar -print -quit)
+          table=$(find "$RUNNER_TEMP/metasoft" -type f -name HanEskinPvalueTable.txt -print -quit)
+          test -s "$jar" && test -s "$table"
+          echo "HGA_METASOFT_JAR=$jar" >> "$GITHUB_ENV"
+          echo "HGA_TEST_RE2_TABLE=$table" >> "$GITHUB_ENV"
+      - name: Verify allele orientation, fixed and random estimates and RE2
+        env:
+          HGA_TEST_METAL: "1"
+          HGA_TEST_GWAMA: "1"
+          HGA_TEST_METASOFT: "1"
+        run: |
+          set -euo pipefail
+          python -m pytest -q -v tests/test_meta.py tests/test_gwama.py tests/test_metasoft.py \
+            -k 'real_metal or real_gwama or real_metasoft' --basetemp="$RUNNER_TEMP/meta-tests" || {
+              find "$RUNNER_TEMP/meta-tests" -type f \( -name '*.out' -o -name '*.tbl' -o -name '*.log' \) -print -exec tail -n 12 {} \;
+              exit 1
+            }
