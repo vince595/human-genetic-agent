@@ -31,3 +31,17 @@ Use a fresh virtual environment and an empty dist directory. See the two workflo
 ## Public data benchmark
 
 The GEUVADIS development fixture divides 445 donors into groups of 223 and 222. The same molecular phenotype is analyzed in both groups. This design checks effect direction and numerical consistency. It cannot independently validate a disease association. The PBMC3k fixture checks count integrity on one donor. [Detailed development measurements](BENCHMARK.md) are preserved separately from release checks.
+
+## Additional checks on the 1.0.0 main branch
+
+| Workflow | Evidence on synthetic data | Remaining checks |
+| --- | --- | --- |
+| Meta-analysis | Reversed effects, varying per-variant study counts and two independent scalar references for DL and PM. Native PLINK 1.9 quantitative and log-odds examples. | METAL, GWAMA and METASOFT have command and output fixtures. Validate the selected external installation, overlap handling and estimator before production use. |
+| GCTA 1.95.4 | Native COJO selection, joint and conditional analyses on 1,000 markers. Native fastGWA-MLM and GLMM on 240 participants with 3,500 markers. | Sparse GRM and phenotype quality remain study-specific. |
+| GCTB 2.5.5 | Short native smoke runs covered the six individual models and SBayesC/S/R, plus SBayesRC with imputation. | BayesNS produced nonfinite effects on two small examples and HGA rejected them. A different initialization gave finite effects. See [model notes](BAYES.md). Short runs cannot establish convergence. |
+| PRS | Native PRS-CS and PLINK 2 projection. SBayesR and SBayesRC score sums matched direct dosage products in 60 synthetic targets. | No external validation of discrimination, calibration or transferability. |
+| TWAS | Model formats, signed statistics, command construction and output fixtures for FUSION, S-PrediXcan and S-MultiXcan. | End-to-end runs on a matched expression reference panel remain outstanding. |
+| MAGMA and scDRS | Native MAGMA 1.10 with 200 gene tests, two sets and a conditioned gene property. The gene-to-cell bridge has fixture tests. | Real single-cell analysis with matched GWAS and gene IDs remains study-specific. |
+| Native workflows | Subprocess, argument order, output existence, input fingerprints and drift tests. | The option space of all external programs has not been individually benchmarked. |
+
+The native smoke checks used Linux binaries in an isolated guest where required. The test transport adapted paths between the Windows host and the guest. They do not establish native Windows support. For an installed Linux environment, run the relevant tests separately with `HGA_TEST_GCTA=1`, `HGA_TEST_PLINK=1` or `HGA_TEST_PLINK2=1`. Use `pytest -rs` to review skipped dependencies.

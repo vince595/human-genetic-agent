@@ -58,3 +58,9 @@ Windows 对应路径为 `.scores\Scripts\scdrs`、`.scores\Scripts\python.exe`�
 - .gs 文件按制表符分隔，表头为 `TRAIT` 和 `GENESET`。每行一个适合作文件名的性状名，随后至少十个不同的基因，以逗号分隔，可用 `GENE:权重`。核查实际匹配的基因数量。可选 `scdrs_cov` 指向以细胞 ID 为索引的协变量表。
 - 只评分时省略 `scdrs_group`。如指定 obs 中的分组列，HGA 将保存标准化对照评分并调用 `perform-downstream`。存储需求随细胞数、对照数和性状数的乘积增长。
 - 结果位于 `scdrs.tsv` 和 `scores/`。细胞 pval 按性状分别进行 BH 校正。分组关联与异质性检验各有独立的蒙特卡洛 P 值。推断时应考虑供体相关性与分组多重检验。
+
+## 从 GWAS 到单细胞评分
+
+沿用 `scdrs` 任务，按起始数据指定 `scdrs_source`。默认 `gs` 读取已有基因集。使用 `pval` 或 `zscore` 时，在 `scdrs_stats` 中指定首列为 `GENE`、其他列为各性状统计量的表。使用 `magma` 时，同时登记 `magma` 任务，提供 `scdrs_map`（`GENE` 与 `SYMBOL` 两列且一一对应）及 `scdrs_trait`，即可按顺序执行 GWAS 质控、MAGMA 基因检验、基因名映射、`munge-gs` 和细胞评分。参见[完整研究配置](SCORES.md)。
+
+`scdrs_top` 默认 1,000 个基因。`scdrs_weight` 可选 `zscore` 或 `uniform`。请检查映射丢失数和表达矩阵实际覆盖的基因。`scdrs_group` 用于分组检验，`scdrs_corr` 指定一个连续细胞属性，`scdrs_gene` 开启基因表达与评分的相关分析。评分中已使用的基因可能产生构造性相关。解释结果时应考虑同一供体内的细胞相关性。

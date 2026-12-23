@@ -1,65 +1,85 @@
 # Human Genetic Agent
 
-**HGA 1.0.0** · [简体中文](docs/README.zh-CN.md) · [Download](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0)
+**HGA 1.0.0** · [简体中文](docs/README.zh-CN.md) · [Installation](docs/INSTALL.md) · [Tool coverage](docs/UPSTREAM.md) · [Validation](docs/VALIDATION.md)
 
 [![Core checks](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/test.yml) [![Native pipelines](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml/badge.svg)](https://github.com/vince595/human-genetic-agent/actions/workflows/native.yml)
 
-Human Genetic Agent (HGA) is a local research toolkit for human statistical genetics. It connects cohort association, molecular QTL mapping, GWAS interpretation, and single-cell and spatial analysis. Run the same registered workflows from the command line or a connected AI assistant, and review the results in bilingual reports with a run manifest.
+Human Genetic Agent runs statistical genetics workflows in a local research workspace. Start with individual genotypes, molecular phenotypes or published GWAS statistics. A study file records the inputs and methods. The CLI, HTTP API and MCP server use the same plan and write a separate report and audit trail for each run.
 
-## Workflow
+## Choose an analysis
 
-**Register a study → check inputs and references → run the analysis → review and verify the results.**
-
-A study JSON declares the data, genome build and selected analyses. `refs` checks local resources first and can download and cache approved public files on request. `plan` shows prerequisite steps and missing dependencies before execution. A completed `run` writes results, figures, logs and reports to a separate run directory; `verify` checks the files against the manifest.
-
-## Analysis capabilities
-
-| Stage | Methods and outputs | Registered actions |
+| Starting material | Research question | Methods |
 | --- | --- | --- |
-| **Pre-GWAS · data preparation** | Convert PLINK genotypes to effect-allele dosages; build a GCTA genomic relationship matrix (GRM); annotate variants with offline VEP and optional LOFTEE, or build masks from existing annotations. | `plink`, `grm`, `vep`, `functional_masks` |
-| **GWAS · cohort association** | Run two-step REGENIE for single variants or sets. For rare-variant sets, use SAIGE-GENE+ with a supplied sparse GRM, HGA burden tests or RVTESTS burden and kernel tests. | `regenie`, `saige_gene`, `burden`, `rvtests` |
-| **Molecular QTL** | Map covariate-adjusted nominal cis-QTLs and cross-check with tensorQTL. Align QTL and GWAS effect alleles and convert inputs for follow-up analyses. | `cis_qtl`, `tensorqtl`, `align`, `convert` |
-| **Post-GWAS · summary statistics** | Check existing GWAS summaries and generate Manhattan and Q–Q plots, COJO-ready tables and optional GWASLab lead-variant tables. | `gwas`, `gwaslab` |
-| **Genetic architecture** | Estimate SNP heritability from an individual-level GRM and phenotype with **GCTA-GREML**, or estimate SNP heritability or cross-trait genetic correlation from GWAS summaries with **LDSC**. | `greml`, `ldsc` |
-| **Post-GWAS · signal resolution** | Use matched LD to select conditional signals with **GCTA-COJO** or estimate posterior SNP effects with **GCTB-SBayesR**. | `cojo`, `sbayesr` |
-| **GWAS–QTL integration** | Run SMR/HEIDI and R coloc.abf; compare regional GWAS and QTL signals and export figures in PNG, PDF and SVG. | `smr`, `coloc` |
-| **Single-cell and spatial** | Use Scanpy for QC and donor-level pseudobulk, scDRS for trait-associated cell scoring, and spatial plots for existing gsMap results. | `single_cell`, `scdrs`, `spatial_plot` |
-| **Research evidence** | Run local GMT enrichment, summarize pre-annotated Nirvana JSON, align a short human sequence to a specified reference window, match SNVs to ClinVar, or opt in to a public rsID lookup. | `gene_set_enrichment`, `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` |
+| Individual genotypes and phenotypes | Which variants or rare-variant sets are associated with a trait? | [REGENIE and SAIGE-GENE+](docs/PIPELINES.md), [GCTA fastGWA](docs/FASTGWA.md), [RVTESTS and burden tests](docs/BURDEN.en.md) |
+| Multiple GWAS cohorts | Can effects be combined, and how heterogeneous are they? | [Fixed and random effects, METAL and PLINK 1.9](docs/META.md), [GWAMA](docs/GWAMA.md), [METASOFT](docs/METASOFT.md), [MR-MEGA for ancestry meta-regression](docs/UPSTREAM.md) |
+| Genotypes or summary statistics | How much variation is heritable? Which signals remain after conditioning? | GCTA GREML, [LDSC](docs/SCORES.md), [GCTA COJO](docs/COJO.md), [GCTB Bayesian models](docs/BAYES.md) |
+| Target genotypes and weights or discovery statistics | What is each participant’s weighted allele sum? | [PLINK 2, GCTB SBayesR and SBayesRC, PRS-CS](docs/PRS.md) |
+| Genotypes and molecular phenotypes | Which local variants regulate a molecular trait? | Nominal cis-QTL mapping, tensorQTL cross-checks, [SMR/HEIDI and coloc](docs/PLOTS-AND-RESEARCH.md) |
+| GWAS statistics and expression models | Is genetically predicted expression associated with a trait in one or several tissues? | [FUSION, S-PrediXcan and S-MultiXcan](docs/TWAS.md) |
+| GWAS statistics and gene annotations | Which genes, pathways or quantitative gene properties carry association signal? | [MAGMA gene, gene-set and gene-property tests](docs/MAGMA.md) |
+| Single-cell or spatial transcriptomes | Which cell populations or tissue locations show trait enrichment? | Scanpy, [MAGMA to scDRS](docs/SCORES.md), [gsMap and spatial figures](docs/PLOTS-AND-RESEARCH.md) |
 
-The 28 actions are selectable branches, not a fixed pipeline. Existing GWAS summaries can go straight to post-GWAS analysis; cis-QTL can run on its own. HGA also supports direct GCTA and OSCA commands and a separate launcher for official GWAS-based gsMap. These upstream commands are distinct from registered workflows; see [installation and backends](docs/INSTALL.md).
+## Run the examples
 
-## Quick start
-
-Download `HGA-1.0.0-source.zip` from the release page, verify its SHA-256, and extract it. From `HGA/`, run with Python 3.12 (Windows: `py -3.12` may replace `python`):
+Use the current source tree for this revision. The package version remains `1.0.0`. Earlier release archives contain the code at their original tag.
 
 ~~~sh
-python start.py
-python start.py list
-python start.py plan demo-gcta
+git clone https://github.com/vince595/human-genetic-agent.git
+cd human-genetic-agent
+python -m venv .venv
+source .venv/bin/activate  # Windows PowerShell uses .venv\Scripts\Activate.ps1
+python -m pip install .
+hga --root workspace demo
+hga --root workspace run demo-meta
 ~~~
 
-The first command runs a synthetic GWAS/QTL example without R, Docker or a model key. Open `results/runs/<run-id>/report.html`. The GCTA example is a separate plan; install the backend before running it.
+Use Python 3.12. The first example aligns synthetic GWAS and cis-QTL effects. The second compares fixed and random effects across two synthetic cohorts, checks allele orientation and produces Manhattan and Q–Q plots. Neither example needs an external genetics executable. Open `workspace/runs/<run-id>/report.html` or `report.zh-CN.html`. For a managed environment, `python start.py` runs the first example under `results/`.
 
-For your own data, put a study JSON in `<workspace>/studies/`. Use `hga schema` for available fields. With the installed CLI:
+## Run a study
+
+Save a JSON configuration under `workspace/studies/`. For example, [this COJO study](docs/COJO.md) uses GWAS summary statistics and an ancestry-matched PLINK reference. The example study ID is `conditional`.
 
 ~~~sh
-hga --root ./workspace refs --study STUDY
-hga --root ./workspace plan STUDY
-hga --root ./workspace run STUDY
-hga --root ./workspace verify RUN_ID
+hga --root workspace refs --study conditional
+hga --root workspace plan conditional
+hga --root workspace run conditional
+hga --root workspace verify RUN_ID
 ~~~
 
-Replace `STUDY` and `RUN_ID` with your study and run IDs. The source launcher uses `results/` instead of a custom workspace. Core features run on Linux, macOS and Windows; external backends have separate requirements.
+Replace `RUN_ID` with the ID returned by `run`. [Reference discovery](docs/REFERENCE-MANAGER.en.md) checks declared files, local indexes and the verified cache. Add `--download` to `refs` for eligible public assets. Supply study-specific LD, prediction weights and controlled data locally. `plan` lists prerequisites and blockers. Runtime checks examine data values and outputs. `verify` compares file hashes with the saved manifest.
 
-**Assistant access.** Install the [Agent Skill](skills/human-genetic-agent/SKILL.md) in your host and start local MCP with `python start.py mcp`. It exposes `list_studies`, `prepare_references`, `plan_study` and `run_study`. A loopback HTTP API is also available. The offline `ask` command proposes a plan from English or Chinese keywords without executing it.
+## Software coverage
 
-## Documentation
+HGA provides method-specific workflows and access to the installed programs’ own command lines. For example, GCTA supports relationship matrices, mixed-model association and conditional analysis. GCTB can estimate genetic architecture, fit polygenic weights and run fine-mapping. See the [software and model index](docs/UPSTREAM.md) for entry points, examples and validation boundaries.
 
-| Topic | Guides |
+~~~sh
+hga list
+hga schema
+hga tools gctb
+hga native gcta -- --bfile cohort --make-grm --out cohort_grm
+~~~
+
+<details>
+<summary>Registered actions by analysis stage</summary>
+
+| Stage | Action IDs |
 | --- | --- |
-| Setup | [Installation, platforms and MCP](docs/INSTALL.md) |
-| Inputs | [Reference discovery, downloads and caching](docs/REFERENCE-MANAGER.en.md) |
-| Analysis and outputs | [Cohort workflows](docs/PIPELINES.md) · [LDSC and scDRS](docs/SCORES.md) · [Figures and research utilities](docs/PLOTS-AND-RESEARCH.md) · [Human reference tools](docs/HUMAN-REFERENCE.md) |
-| Verification | [Release checks](docs/VALIDATION.md) · [Development benchmarks](docs/BENCHMARK.md) |
+| Genotype preparation and annotation | `plink`, `grm`, `vep`, `functional_masks` |
+| Cohort association | `regenie`, `fastgwa`, `saige_gene`, `rvtests`, `burden` |
+| Summary QC and meta-analysis | `gwas`, `gwaslab`, `meta_ivw`, `meta_random`, `metal`, `plink_meta`, `gwama`, `metasoft` |
+| Genetic architecture and signals | `greml`, `ldsc`, `cojo`, `bayes`, `sbayes`, `sbayesr`, `sbayesrc` |
+| Polygenic scoring | `prs_score`, `prs_sbayesr`, `prs_sbayesrc`, `prs_cs` |
+| Molecular QTL and colocalization | `cis_qtl`, `tensorqtl`, `align`, `convert`, `smr`, `coloc` |
+| TWAS | `fusion`, `spredixcan`, `smultixcan` |
+| Gene and pathway tests | `magma`, `magma_sets`, `magma_property`, `gene_set_enrichment` |
+| Cell and spatial analysis | `single_cell`, `scdrs`, `spatial_plot` |
+| [Human reference and evidence](docs/HUMAN-REFERENCE.md) | `annotation_qc`, `human_align`, `clinvar_annotate`, `clawbio` |
+| Locally defined tool sequences | `upstream` |
 
-**Research use only.** Keep participant-level inputs and identifying outputs in an access-controlled workspace. Software checks do not establish clinical or biological validity.
+</details>
+
+## Assistant integration and reproducibility
+
+Install the [agent instructions](skills/human-genetic-agent/SKILL.md) in your host and follow the [MCP or HTTP setup](docs/INSTALL.md). MCP exposes `list_studies`, `prepare_references`, `plan_study` and `run_study`. An assistant selects registered actions by study ID. Direct command arguments stay local. `hga ask` proposes a plan in English or Chinese without running it.
+
+Review the [validation matrix](docs/VALIDATION.md) and [public-data benchmarks](docs/BENCHMARK.md) before interpreting results. Record the Git commit alongside the package version. Keep genotypes, individual scores, logs and manifests in a controlled workspace. **For research use only.**

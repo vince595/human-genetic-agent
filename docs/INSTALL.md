@@ -1,8 +1,24 @@
 # Installation and verification
 
-[中文](INSTALL.zh-CN.md) · [Back to HGA](../README.md) · [Private release](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0)
+[中文](INSTALL.zh-CN.md) · [Back to HGA](../README.md) · [Original release](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0)
 
-## Pick an installation
+## Current source revision
+
+The main branch retains version `1.0.0`. Install from a clean checkout to use the extended workflows. Record `git rev-parse HEAD` for reproducibility. A previous wheel with the same version can be replaced in your environment with `python -m pip install --force-reinstall --no-deps .` if the dependencies are already installed.
+
+~~~sh
+git clone https://github.com/vince595/human-genetic-agent.git
+cd human-genetic-agent
+python -m venv .venv
+.venv/bin/python -m pip install ".[server]"
+.venv/bin/hga tools
+~~~
+
+On Windows replace `.venv/bin/python` with `.venv\Scripts\python.exe`. See [entry points](UPSTREAM.md) and the method guides for external programs. The installer does not fetch licensed resources or arbitrary model files.
+
+## Original release archives and platform options
+
+The following wheel and archive examples refer to the historical tag. To run current features, use the checkout above and install extras from `.[EXTRA]`.
 
 - **Try the synthetic demo:** on Linux, Windows or macOS install Python 3.12; download and extract `HGA-1.0.0-source.zip`, then run `python start.py` from its `HGA/` directory. No Docker, R, external genetics executables or account keys are needed.
 - **Install the CLI:** download the wheel from the release and use the platform commands below. Pass `--root` before the subcommand; select a directory you can write to.

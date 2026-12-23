@@ -70,9 +70,50 @@ def ldsc(paths, study, binaries, out, commands):
     return result
 
 
+def _gene_set(paths, study, binary, out, commands):
+    """Create a human gene set using explicit identifiers and the upstream weight rule."""
+    from .analysis import read_table
+
+    source = study.scdrs_source
+    if source == "gs":
+        return paths["scdrs_gs"], {}
+    metrics = {}
+    if source == "magma":
+        genes = read_table(out / "magma.tsv")[["GENE", "ZSTAT"]]
+        mapping = read_table(paths["scdrs_map"])
+        if (list(mapping) != ["GENE", "SYMBOL"] or mapping.GENE.duplicated().any()
+                or mapping.SYMBOL.duplicated().any() or mapping.GENE.eq("").any()):
+            raise ValueError("Use a one-to-one GENE and SYMBOL mapping")
+        both = genes.merge(mapping, on="GENE", validate="one_to_one")
+        metrics = {"mapped_genes": len(both), "unmapped_genes": len(genes) - len(both)}
+        table = both[["SYMBOL", "ZSTAT"]].copy()
+        table.columns = ["GENE", study.scdrs_trait]
+        source = "zscore"
+    else:
+        table = read_table(paths["scdrs_stats"])
+    if (len(table) < 10 or len(table.columns) < 2 or table.columns[0] != "GENE"
+            or not table.columns.is_unique or table.GENE.duplicated().any()
+            or not table.GENE.str.fullmatch(r"[\w.-]+").all()
+            or not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,79}", c) for c in table.columns[1:])):
+        raise ValueError("Expected at least ten unique genes and named traits")
+    values = table.iloc[:, 1:].to_numpy(float)
+    if not np.isfinite(values).all() or (source == "pval" and ((values <= 0) | (values > 1)).any()):
+        raise ValueError("Invalid scDRS gene statistics")
+    table.to_csv(out / "gene_stats.tsv", sep="\t", index=False)
+    execute(binary + ["munge-gs", f"--{source}-file", "gene_stats.tsv",
+                      "--weight", study.scdrs_weight, "--n-max", str(study.scdrs_top),
+                      "--out-file", "derived.gs"], out, "scdrs_munge", commands)
+    path = out / "derived.gs"
+    if set(read_table(path).TRAIT) != set(table.columns[1:]):
+        raise ValueError("scDRS traits differ after gene selection")
+    return path, metrics
+
+
 def scdrs(paths, study, binaries, out: Path, commands):
+    binary = command(binaries, "scdrs")
+    gs_path, detail = _gene_set(paths, study, binary, out, commands)
     # scDRS uses trait names as filenames. Validate the same two-column TSV before invoking it.
-    gs = pd.read_csv(paths["scdrs_gs"], sep="\t", dtype=str, keep_default_na=False)
+    gs = pd.read_csv(gs_path, sep="\t", dtype=str, keep_default_na=False)
     if (list(gs) != ["TRAIT", "GENESET"] or gs.empty or gs.TRAIT.str.lower().duplicated().any()
             or not gs.TRAIT.str.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,79}").all()):
         raise ValueError("Expected unique, filename-safe TRAIT and GENESET columns")
@@ -86,10 +127,12 @@ def scdrs(paths, study, binaries, out: Path, commands):
     dest.mkdir()
     common = ["--h5ad-file", str(paths["h5ad"]), "--out-folder", str(dest),
               "--flag-filter-data", "False", "--flag-raw-count", str(study.scdrs_raw)]
-    binary = command(binaries, "scdrs")
+    downstream = bool(study.scdrs_group or study.scdrs_corr or study.scdrs_gene)
+    if downstream and "@" in str(dest):
+        raise ValueError("An scDRS output directory cannot contain @")
     args = binary + ["compute-score", *common, "--h5ad-species", "human", "--gs-species", "human",
-                     "--gs-file", str(paths["scdrs_gs"]), "--n-ctrl", str(study.scdrs_controls),
-                     "--flag-return-ctrl-norm-score", str(bool(study.scdrs_group))]
+                     "--gs-file", str(gs_path), "--n-ctrl", str(study.scdrs_controls),
+                     "--flag-return-ctrl-norm-score", str(downstream)]
     if "scdrs_cov" in paths:
         args += ["--cov-file", str(paths["scdrs_cov"])]
     execute(args, out, "scdrs_score", commands)
@@ -106,10 +149,28 @@ def scdrs(paths, study, binaries, out: Path, commands):
         q = false_discovery_control(values[:, 1])
         summary.append({"TRAIT": trait, "N_CELLS": len(cells), "MIN_P": values[:, 1].min(),
                         "N_BH_05": int((q < .05).sum())})
+    if downstream:
+        args = binary + ["perform-downstream", *common, "--score-file", str(dest / "@.full_score.gz")]
+        if study.scdrs_group:
+            args.extend(["--group-analysis", study.scdrs_group])
+        if study.scdrs_corr:
+            args.extend(["--corr-analysis", study.scdrs_corr])
+        if study.scdrs_gene:
+            args.append("--gene-analysis")
+        execute(args, out, "scdrs_downstream", commands)
+        for row in summary:
+            if study.scdrs_corr:
+                corr = pd.read_csv(dest / f"{row['TRAIT']}.scdrs_cell_corr", sep="\t", index_col=0)
+                if list(corr.index) != [study.scdrs_corr] or not corr.corr_mcp.between(0, 1).all():
+                    raise ValueError("Invalid scDRS variable correlation")
+                row["CORR_MCP"] = float(corr.corr_mcp.iloc[0])
+            if study.scdrs_gene:
+                gene = pd.read_csv(dest / f"{row['TRAIT']}.scdrs_gene", sep="\t", index_col=0)
+                valid = gene.CORR.dropna()
+                if valid.empty or not gene.index.is_unique or not valid.between(-1.00001, 1.00001).all():
+                    raise ValueError("Invalid scDRS gene correlation")
+                row["N_CORR_GENES"] = len(valid)
     if study.scdrs_group:
-        execute(binary + ["perform-downstream", *common, "--score-file",
-                          str(dest / "@.full_score.gz"), "--group-analysis", study.scdrs_group],
-                out, "scdrs_group", commands)
         for row in summary:
             groups = pd.read_csv(dest / f"{row['TRAIT']}.scdrs_group.{study.scdrs_group}", sep="\t")
             if (groups.empty or not groups.assoc_mcp.between(0, 1).all()
@@ -117,6 +178,8 @@ def scdrs(paths, study, binaries, out: Path, commands):
                 raise ValueError("Invalid scDRS group analysis")
             row["N_GROUPS"] = len(groups)
     pd.DataFrame(summary).to_csv(out / "scdrs.tsv", sep="\t", index=False)
-    return {"traits": len(summary), "cells": len(cells), "controls": study.scdrs_controls,
+    return {**detail, "gene_set_source": study.scdrs_source, "traits": len(summary),
+            "cells": len(cells), "controls": study.scdrs_controls,
+            "gene_analysis": study.scdrs_gene, "cell_correlation": bool(study.scdrs_corr),
             "group_analysis": bool(study.scdrs_group), "raw_counts": study.scdrs_raw,
             "cell_trait_bh_lt_05": sum(row["N_BH_05"] for row in summary)}

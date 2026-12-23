@@ -1,7 +1,6 @@
 """Narrow, shell-free adapters. All runs write into a fresh directory."""
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -122,8 +121,27 @@ def command_lines(task, study, paths, binary):
     if task == "grm":
         return [prefix + args + ["--make-grm", "--out", "cohort"]]
     if task == "cojo":
-        return [prefix + args + ["--cojo-file", "gwas.ma", "--cojo-slct", "--out", "cojo"]]
+        args += ["--cojo-file", "gwas.ma", "--cojo-collinear", str(study.cojo_collinear)]
+        if study.cojo_mode == "select":
+            args += ["--cojo-slct", "--cojo-p", str(study.cojo_p)]
+        elif study.cojo_mode == "joint":
+            args += ["--cojo-joint"]
+            if "cojo_snps" in paths:
+                args += ["--extract", str(paths["cojo_snps"])]
+        else:
+            args += ["--cojo-cond", str(paths["cojo_snps"])]
+        return [prefix + args + ["--out", "cojo"]]
     raise ValueError("Unknown external analysis")
+
+
+def _cojo_ids(paths):
+    if "cojo_snps" not in paths:
+        return set()
+    ids = paths["cojo_snps"].read_text(encoding="utf8").splitlines()
+    if (not ids or len(set(ids)) != len(ids)
+            or any(len(s.split()) != 1 or s.strip() != s or s.startswith("\ufeff") for s in ids)):
+        raise ValueError("cojo_snps requires one unique, unquoted SNP ID per line and no header")
+    return set(ids)
 
 
 def check_plink(paths, task, summary):
@@ -161,6 +179,11 @@ def check_plink(paths, task, summary):
     common = summary.merge(bim, on="SNP", validate="one_to_one")
     if common.empty:
         raise ValueError("No common SNP IDs in GWAS and LD reference")
+    if task == "cojo" and "cojo_snps" in paths:
+        ids = _cojo_ids(paths)
+        if int(common.SNP.isin(ids).sum()) != len(ids):
+            raise ValueError("Every cojo_snps ID must be present in both GWAS and LD reference")
+        stats["specified_snps"] = len(ids)
     coords = (common.CHR == common.chr.astype(int)) & (common.POS == common.pos.astype(int))
     same = (common.EA == common.a1) & (common.NEA == common.a2)
     swap = (common.EA == common.a2) & (common.NEA == common.a1)
@@ -194,13 +217,45 @@ EXPECTED = {
     "gwaslab": ["checked.gsf", "leads.tsv"],
     "grm": ["cohort.grm.bin", "cohort.grm.N.bin", "cohort.grm.id"],
     "greml": ["greml.hsq"],
-    "cojo": ["cojo.jma.cojo"],
     "sbayesr": ["sbayesr.snpRes"],
     "clawbio": ["lookup/report.md", "lookup/result.json", "lookup/raw_results.json"],
 }
 
 
-def execute(command, out, label, commands):
+def _cojo_results(study, paths, summary, out, result):
+    conditional = study.cojo_mode == "conditional"
+    path = out / ("cojo.cma.cojo" if conditional else "cojo.jma.cojo")
+    if study.cojo_mode == "select" and not path.exists():
+        log = out / "cojo-1.log"
+        if log.is_file() and "No SNPs have been selected." in log.read_text(errors="replace"):
+            return {"output_rows": 0, "tested": 0, "min_p": None}
+    if not path.is_file() or not path.stat().st_size:
+        raise RuntimeError(f"Missing {path.name}. Review the COJO log")
+    ids = _cojo_ids(paths)
+    table = pd.read_csv(path, sep=r"\s+", dtype=str, keep_default_na=False)
+    if table.empty or table.SNP.duplicated().any() or not table.SNP.isin(summary.SNP).all():
+        raise RuntimeError("Missing, duplicate or unexpected COJO marker IDs")
+    if conditional:
+        given = pd.read_csv(out / "cojo.given.cojo", sep=r"\s+", dtype=str, keep_default_na=False)
+        if len(given) != len(ids) or set(given.SNP) != ids or table.SNP.isin(ids).any():
+            raise RuntimeError("GCTA did not condition on the requested SNP set")
+    elif study.cojo_mode == "joint" and (
+        (ids and set(table.SNP) != ids) or (not ids and len(table) != result["common_snps"])
+    ):
+        raise RuntimeError("GCTA did not fit all requested SNPs jointly")
+    fields = ["bC", "bC_se", "pC"] if conditional else ["bJ", "bJ_se", "pJ"]
+    # GCTA reports NA in all three conditional columns for collinear SNPs.
+    missing = (table[fields] == "NA").all(axis=1) & conditional
+    values = table.loc[~missing, fields].to_numpy(dtype=float)
+    if (not len(values) or not np.isfinite(values).all() or (values[:, 1] <= 0).any()
+            or (values[:, 2] < 0).any() or (values[:, 2] > 1).any()):
+        raise RuntimeError("No estimable tests or invalid COJO statistics")
+    return {"output_rows": len(table), "tested": len(values), "unestimated": int(missing.sum()),
+            "min_p": float(values[:, 2].min())}
+
+
+def execute(command, out, label, commands, *, tool=None):
+    from .native import native_env
     logfile = out / f"{label}.log"
     commands.append({"argv": command, "log": logfile.name})
     with logfile.open("wb") as log:
@@ -213,7 +268,7 @@ def execute(command, out, label, commands):
             stderr=subprocess.STDOUT,
             timeout=86400,
             shell=False,
-            env={**os.environ, "PYTHONUTF8": "1", "APPIMAGE_EXTRACT_AND_RUN": "1"},
+            env={**native_env(tool), "PYTHONUTF8": "1", "APPIMAGE_EXTRACT_AND_RUN": "1"},
         )
     commands[-1]["exit"] = completed.returncode
     if completed.returncode:
@@ -228,6 +283,15 @@ def run_backend(task, study, paths, binaries, summary, out, commands):
         )
     if task in {"grm", "cojo", "smr"} or (task == "sbayesr" and not study.ldm):
         result.update(check_plink(paths, task, summary))
+    if task == "cojo":
+        result.update(mode=study.cojo_mode, collinear=study.cojo_collinear)
+        if study.cojo_mode == "select":
+            result["selection_p"] = study.cojo_p
+        elif study.cojo_mode == "joint":
+            if result.get("specified_snps", result["common_snps"]) >= result["reference_samples"]:
+                raise ValueError("Joint COJO requires fewer SNPs than LD reference samples")
+        elif result["specified_snps"] >= min(result["common_snps"], result["reference_samples"]):
+            raise ValueError("Condition on fewer SNPs and leave at least one test marker")
     if (
         task == "sbayesr"
         and not study.ldm
@@ -265,11 +329,11 @@ def run_backend(task, study, paths, binaries, summary, out, commands):
         for category in ("gwas", "eqtls"):
             count = lookup["summary"]["total_" + category]
             result[category + "_records"] = count if count or ok == len(status) else None
-    if task in ("gwaslab", "cojo", "sbayesr"):
+    if task == "cojo":
+        result.update(_cojo_results(study, paths, summary, out, result))
+    if task in ("gwaslab", "sbayesr"):
         table = pd.read_csv(out / EXPECTED[task][-1], sep=r"\s+")
         result["output_rows"] = len(table)
-        if task == "cojo" and (table.empty or not table.pJ.between(0, 1).all()):
-            raise RuntimeError("No valid COJO joint tests. Check the selection threshold and logs.")
         if task == "sbayesr" and (table.empty or not np.isfinite(table["A1Effect"]).all()):
             raise RuntimeError("Invalid SBayesR posterior effects")
         if task == "sbayesr":

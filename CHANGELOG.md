@@ -2,7 +2,15 @@
 
 ## v1.0.0
 
-First release · 首次正式发布
+### Main branch revision · 主分支更新
+
+- Added fixed and random GWAS meta-analysis, METAL, PLINK 1.9, GWAMA and METASOFT. The two-cohort demo compares models and passes a prespecified estimate to GWAS QC.
+- Expanded GCTA with fastGWA and three COJO modes. Added individual and summary GCTB models, SBayesRC, PLINK 2 scoring and PRS-CS.
+- Added FUSION, S-PrediXcan, S-MultiXcan, MAGMA and a gene-statistics route into the existing scDRS task.
+- Added a native software index and locally registered command sequences for CLI, HTTP and MCP clients. See [coverage and limits](docs/UPSTREAM.md).
+- Retained the package version and historical release archives. Record the commit ID for the current revision.
+
+### Original release · 首次正式发布
 
 - Run 28 registered research actions through the local CLI, HTTP API or four MCP tools.
 - Analyze rare variants using explicit allele masks, RVTESTS burden and kernel methods, REGENIE and SAIGE-GENE+.

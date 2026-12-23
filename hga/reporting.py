@@ -40,6 +40,17 @@ def figures(out):
 
 
 CN = dict(
+    metasoft="METASOFT 固定效应、随机效应与 Han–Eskin RE2 检验",
+    gwama="GWAMA 固定与随机效应荟萃分析",
+    fastgwa="GCTA fastGWA 稀疏混合模型", sbayesrc="GCTB SBayesRC 汇总统计插补与权重估计",
+    magma="MAGMA 基因检验", magma_sets="MAGMA 竞争性基因集检验", magma_property="MAGMA 基因属性回归",
+    bayes="GCTB 个体水平贝叶斯回归", sbayes="GCTB 汇总统计贝叶斯回归",
+    upstream="已登记的上游软件流程及输出文件检查",
+    meta_random="跨队列随机效应荟萃分析与固定效应对照", meta_ivw="跨队列逆方差固定效应合并及异质性检验", metal="METAL 荟萃分析",
+    plink_meta="PLINK 固定与随机效应荟萃分析", prs_score="PLINK 2 外部权重评分",
+    prs_sbayesr="GCTB SBayesR 权重与个体评分", prs_sbayesrc="GCTB SBayesRC 功能注释模型与个体评分",
+    prs_cs="PRS-CS 连续收缩与个体评分", fusion="FUSION 染色体分区 TWAS",
+    spredixcan="S-PrediXcan 单组织 TWAS", smultixcan="S-MultiXcan 跨组织 TWAS",
     gwas="GWAS 汇总统计质控与边际关联图", cis_qtl="顺式 QTL 加性线性回归，双侧 t 检验",
     align="按坐标和等位基因对齐效应", convert="转换已对齐的下游分析输入", plink="导出效应等位基因剂量",
     tensorqtl="tensorQTL 数值复核", smr="SMR 和 HEIDI 检验", coloc="区域 coloc.abf 共定位分析",
@@ -73,6 +84,18 @@ def _methods(study, steps, zh):
             description += f" · {study.outcome_type} · {study.threads} CPU"
             if step == "saige_gene" or study.regenie_sets:
                 description += f" · {tr('frequency ceiling', '频率上限')} {study.set_max_maf:g}"
+        elif step == "cojo":
+            description += f" · {study.cojo_mode} · R² {study.cojo_collinear:g}"
+            if study.cojo_mode == "select":
+                description += f" · P {study.cojo_p:g}"
+        elif step in ("bayes", "sbayes"):
+            description += f" · {study.gctb_model}"
+        elif step == "fastgwa":
+            description += " · " + ("GLMM" if study.outcome_type == "cc" else "MLM")
+        elif step == "meta_random":
+            description += " · " + ("Paule–Mandel" if study.meta_tau == "pm" else "DerSimonian–Laird")
+        elif step == "metal":
+            description += f" · {study.meta_scheme} · {study.meta_overlap}"
         elif step == "ldsc":
             description += " · " + ("rg" if study.ldsc_other else "h²")
         elif step == "scdrs":
@@ -179,9 +202,27 @@ def report(info, study, out, audit):
         if "ldsc" in info["steps"]:
             para(tr("Check the intercept, reference ancestry and warnings in ldsc.log.",
                     "核查截距、参考人群及 ldsc.log 中的全部警告。"))
+        if "magma" in info["steps"]:
+            para(tr("BH correction is separate for genes, sets and properties. Check gene windows, background, LD and mapping coverage.",
+                    "基因、基因集和基因属性分别进行 BH 校正。请核查基因窗口、背景、LD 和映射覆盖率。"))
         if "scdrs" in info["steps"]:
             para(tr("Cell BH is per trait. Cells from the same donor are correlated.",
                     "按性状分别对细胞进行 BH 校正。来自同一供体的细胞并不独立。"))
+        if "upstream" in info["steps"]:
+            para(tr("Native jobs validate exit status and declared files only. Inspect each tool log and the statistical output.",
+                    "原生流程只核验退出状态与声明的输出文件。请复核各软件的日志与统计结果。"))
+        if set(info["steps"]) & {"metal", "meta_ivw", "meta_random", "plink_meta", "gwama", "metasoft"}:
+            para(tr("Review sample overlap, heterogeneity, trait units and allele coding across cohorts.",
+                    "请核查各队列的样本重叠、异质性、表型单位及效应等位基因编码。"))
+        if "meta_random" in info["steps"]:
+            para(tr("Normal intervals treat estimated heterogeneity as known. With few cohorts the uncertainty in tau² can be substantial. Random effects do not correct shared samples.",
+                    "正态近似区间未纳入研究间方差的估计误差。队列较少时 τ² 估计可能不稳定。随机效应不能校正样本重叠。"))
+        if any(step.startswith("prs_") for step in info["steps"]):
+            para(tr("These are weighted sums. Validate discrimination and calibration independently in the target population.",
+                    "评分为加权和。需要独立数据评估目标人群中的区分度和校准度。"))
+        if set(info["steps"]) & {"fusion", "spredixcan", "smultixcan"}:
+            para(tr("TWAS tests associations with genetically predicted expression. Check model coverage, LD and multiple testing before interpreting a tissue or gene.",
+                    "TWAS 检验遗传预测表达与性状的关联。请核查模型覆盖、LD 和多重检验，避免直接推断因果关系。"))
         for note in info["notes"]:
             para(next((v for k, v in NOTES_ZH.items() if note.startswith(k)), note) if zh else note)
         section(tr("Reproducibility", "复现与校验"))

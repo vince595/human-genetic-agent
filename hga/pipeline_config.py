@@ -4,12 +4,22 @@ import shutil
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from . import bayes, fastgwa, gwama, magma, meta, metasoft, prs, twas, upstream
+
+EXTENSIONS = (meta, prs, twas, upstream, bayes, magma, fastgwa, gwama, metasoft)
+HANDLERS = {task: module for module in EXTENSIONS for task in module.TASKS}
 
 Mask = Literal["lof_hc", "missense", "lof_or_missense", "synonymous"]
 
 
-class PipelineFields(BaseModel):
+class PipelineFields(meta.Fields, prs.Fields, twas.Fields, upstream.Fields, bayes.Fields, magma.Fields, fastgwa.Fields,
+                     gwama.Fields, metasoft.Fields):
+    cojo_mode: Literal["select", "conditional", "joint"] = "select"
+    cojo_snps: str | None = None
+    cojo_p: float = Field(default=5e-8, gt=0, le=0.05, allow_inf_nan=False)
+    cojo_collinear: float = Field(default=0.9, ge=0.01, le=0.99, allow_inf_nan=False)
     threads: int = Field(default=1, ge=1, le=128)
     association_pheno: str | None = None
     association_covariates: str | None = None
@@ -40,6 +50,14 @@ class PipelineFields(BaseModel):
     scdrs_group: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9_]{0,79}$")
     scdrs_controls: int = Field(default=1000, ge=100, le=10000)
     scdrs_raw: bool = True
+    scdrs_source: Literal["gs", "zscore", "pval", "magma"] = "gs"
+    scdrs_stats: str | None = None
+    scdrs_map: str | None = None
+    scdrs_trait: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,79}$")
+    scdrs_top: int = Field(default=1000, ge=10)
+    scdrs_weight: Literal["uniform", "zscore"] = "zscore"
+    scdrs_corr: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9_]{0,79}$")
+    scdrs_gene: bool = False
 
 
 PIPELINES = {
@@ -55,6 +73,8 @@ PIPELINES = {
     "scdrs": ("Human scDRS disease scores and optional group analysis", [], ["h5ad", "scdrs_gs"]),
 }
 RESOURCES = {
+    **{key: value for ext in EXTENSIONS for key, value in ext.RESOURCES.items()},
+    "cojo_snps": "List of conditioning SNPs or joint-model markers, one ID per line",
     "association_pheno": "FID IID and one selected trait column",
     "association_covariates": "FID IID followed by numeric covariates",
     "test_bfile": "Optional step 2 PLINK BED/BIM/FAM prefix",
@@ -71,6 +91,8 @@ RESOURCES = {
     "ldsc_ref": "Combined LD score prefix with M_5_50",
     "ldsc_weights": "Combined regression weight LD score prefix",
     "scdrs_gs": "Human TRAIT / GENESET .gs table",
+    "scdrs_map": "One-to-one GENE and SYMBOL mapping from MAGMA IDs to H5AD gene names",
+    "scdrs_stats": "Gene by trait TSV of P values or Z scores",
     "scdrs_cov": "Cell-indexed scDRS covariates",
 }
 EXTERNAL = {"vep": "vep", "regenie": "regenie", "saige_gene": "Rscript",
@@ -83,6 +105,10 @@ def requirements(study, steps, registry):
     fields = {}
     for step in steps:
         keys = list(registry[step][2])
+        if step == "gwas" and study.summary_from:
+            keys.remove("summary")
+        if step == "cojo" and (study.cojo_mode == "conditional" or study.cojo_snps):
+            keys.append("cojo_snps")
         if step == "functional_masks" and "vep" in steps and not study.vep_vcf:
             keys.remove("vep_vcf")
         if step == "burden" and "functional_masks" in steps and not study.variant_sets:
@@ -96,11 +122,17 @@ def requirements(study, steps, registry):
                 keys.extend(REG_SET)
         if step == "ldsc" and study.ldsc_other:
             keys.append("ldsc_other")
+        if step == "scdrs" and study.scdrs_source != "gs":
+            keys.remove("scdrs_gs")
+            if study.scdrs_source == "magma":
+                keys.extend(["scdrs_map", "scdrs_trait"])
+            else:
+                keys.append("scdrs_stats")
         if step == "scdrs" and study.scdrs_cov:
             keys.append("scdrs_cov")
         if step in ("cis_qtl", "rvtests", "burden") and study.covariates:
             keys.append("covariates")
-        if step == "greml" and study.qcovar:
+        if step in ("greml", "bayes", "fastgwa") and study.qcovar:
             keys.append("qcovar")
         for key in keys:
             fields.setdefault(key, []).append(step)
@@ -124,6 +156,19 @@ def extra_checks(study, steps, binaries, paths, errors):
                 binaries[task + "_python"] = str(Path(binary).absolute())
             else:
                 errors.append(f"Invalid {key}")
+    if "cojo" in steps and study.cojo_mode == "select" and study.cojo_snps:
+        errors.append("cojo_snps requires conditional or joint mode")
+    if "gwas" in steps and study.summary_from:
+        if study.summary_from not in steps or study.summary:
+            errors.append("Register summary_from as a task and omit the separate summary")
+        if study.meta_scheme != "stderr" or study.meta_overlap != "independent":
+            errors.append("Only independent cohort effects with BETA and SE can feed gwas")
+    if "scdrs" in steps:
+        if study.scdrs_source == "magma" and "magma" not in steps:
+            errors.append("Register magma for scdrs_source=magma")
+        if (study.scdrs_source != "gs" and study.scdrs_gs
+                or study.scdrs_source in {"gs", "magma"} and study.scdrs_stats):
+            errors.append("Multiple scDRS inputs. Select one source")
     if "saige_gene" in steps:
         for i in (1, 2):
             external(f"HGA_SAIGE_STEP{i}", f"saige_step{i}", binaries)

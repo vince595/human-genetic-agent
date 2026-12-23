@@ -1,16 +1,16 @@
 """Local-first resource planning for registered HGA workflows and standalone recipes."""
+import hashlib
 import json
 import re
 from importlib.resources import files
 from pathlib import Path
 
-from .reference_cache import PublicAsset, ReferenceCache
-import hashlib
-
 from .pipeline_config import RESOURCES
+from .reference_cache import PublicAsset, ReferenceCache
 
 POLICY = {
     **{key: ("study", desc) for key, desc in RESOURCES.items()},
+    "meta_studies": ("study", "At least two independent files of canonical GWAS statistics"),
     "summary": ("study", "GWAS summary with SNP, CHR, POS, EA, NEA, EAF, BETA, SE, P, N"),
     "dosage": ("study", "Effect-allele dosage with sample IDs; registered PLINK can generate this"),
     "rvtests_vcf": ("study", "QCed BGZF .vcf.gz with adjacent Tabix .tbi"),
@@ -40,7 +40,7 @@ POLICY = {
 EXTRAS = {
     "gsmap_run": ("gsMap 1.x", "Official 1.x resource directory: GRCh37 GTF, SNP list, LDSC weights, mode-specific LD or weights/baseline; plus a matching GWAS and spatial input.", "https://yanglab.westlake.edu.cn/gsmap/document/software"),
     "gcta_tutorial": ("GCTA official tests", "Pinned upstream test dataset is listed, but full binary delivery was not verified; do not use this as research LD.", "https://github.com/jianyangqt/gcta/tree/c6bbbee59b5b4960cae1893ad4afd63ab0fba726/test/tests/data"),
-    "gctb_production": ("GCTB SBayesR", "Official EUR sparse LD release is large and distributed in a layout that must be curated into a verified single HGA-compatible prefix. New eigen matrices require a different GCTB adapter; no blind install.", "https://gctbhub.cloud.edu.au/software/gctb/#Download"),
+    "gctb_production": ("GCTB SBayesR", "Official EUR sparse LD release is large and distributed in a layout that must be curated into a verified single HGA-compatible prefix. For SBayesRC supply the eigen panel and annotations separately.", "https://gctbhub.cloud.edu.au/software/gctb/#Download"),
     "osca_native": ("OSCA", "Command-specific local BOD/ORM, traits and covariates; do not replace a cohort.", "https://yanglab.westlake.edu.cn/software/osca/"),
     "gcta_native": ("GCTA", "Command-specific local PLINK/GRM, phenotypes and/or suitable matching LD. Use the registered task when possible.", "https://yanglab.westlake.edu.cn/software/gcta/"),
     "region_plot": ("HGA regional plotting", "Existing HGA alignment.tsv and smr.smr and/or coloc.tsv; no new LD download.", None),
@@ -178,6 +178,7 @@ def _reference_choice(root, role, build, ancestry, *, asset=None, default=None, 
 
 def _clinvar_prefix_ok(path, build):
     import gzip
+
     from .human_vcf import _build
     try:
         opener = gzip.open if path.name.endswith(".gz") else open
@@ -218,12 +219,12 @@ def resolved_overrides(root, study, steps, rows=None):
         if val:
             chosen["gmt"] = val
     # These can only be local references selected by the operator. Do not substitute public teaching panels.
-    if steps & {"smr", "cojo", "sbayesr"} and study.build and study.ancestry and not steps & {"plink", "grm", "greml", "regenie", "saige_gene"}:
-        if "sbayesr" in steps and not study.ldm and not study.bfile:
+    if steps & {"smr", "cojo", "sbayesr", "sbayes", "magma", "fusion"} and study.build and study.ancestry and not steps & {"plink", "grm", "greml", "regenie", "saige_gene", "bayes", "fastgwa"}:
+        if not study.ldm and ("sbayes" in steps or ("sbayesr" in steps and not study.bfile)):
             ldm, _ = _index_match(root, "gctb_ldm", study.build, study.ancestry, (".info", ".bin"))
             if ldm and ldm.endswith((".full", ".band", ".shrunk", ".sparse")):
                 chosen["ldm"] = ldm
-        if not study.bfile and ("smr" in steps or "cojo" in steps or ("sbayesr" in steps and not (study.ldm or chosen.get("ldm")))):
+        if not study.bfile and (steps & {"smr", "cojo", "magma", "fusion"} or ("sbayesr" in steps and not (study.ldm or chosen.get("ldm")))):
             bed, _ = _index_match(root, "ld_panel", study.build, study.ancestry, (".bed", ".bim", ".fam"))
             if bed:
                 chosen["bfile"] = bed
@@ -235,14 +236,20 @@ def resolved_overrides(root, study, steps, rows=None):
     return chosen
 
 
-def _parse_question(question):
+def _parse_question(question, study=None):
     from .agent import match_tasks
     if not question or len(question) > 1500 or re.search(IGNORED_PATTERNS, question, re.I):
         raise ValueError("Use a short positive task description or choose exact --task entries")
     q = question.casefold()
     extras = [v for pattern, v in SPECIAL.values() if re.search(pattern, q)]
-    tasks = match_tasks(q)
-    if "gcta_native" in extras and set(tasks) & {"grm", "greml", "cojo"}:
+    from .agent import native_matches
+    from .plan import resolve_tasks
+    if study and study.tasks == ["upstream"]:
+        if native_matches(study, q):
+            return ["upstream"], []
+        raise ValueError("Check the registered upstream workflow")
+    tasks = match_tasks(q, resolve_tasks(study.tasks) if study else ())
+    if "gcta_native" in extras and set(tasks) & {"grm", "greml", "cojo", "fastgwa"}:
         extras.remove("gcta_native")
     if "gsmap_run" in extras and ("spatial_plot" in tasks or re.search(r"只画|重画|出图|plot only|既有|已有|only plot", q)):
         extras.remove("gsmap_run")
@@ -253,8 +260,8 @@ def _parse_question(question):
         extras.remove("gcta_native")
     if "gctb_tutorial" in extras:
         tasks = [task for task in tasks if task != "sbayesr"]
-    elif re.search(r"\bgctb\b|\bsbayesr\b", q):
-        tasks.append("sbayesr")
+    elif re.search(r"\bgctb\b", q) and not set(tasks) & {"bayes", "sbayes", "sbayesr", "sbayesrc", "prs_score", "prs_sbayesr", "prs_sbayesrc"}:
+        tasks.append("upstream")
     if not tasks and not extras:
         raise ValueError("No supported intent recognized; use the registered task name")
     return list(dict.fromkeys(tasks)), list(dict.fromkeys(extras))
@@ -262,7 +269,16 @@ def _parse_question(question):
 
 def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None, download=False, budget_mib=512):
     """Describe required resources; only explicitly enabled, built-in public assets can download."""
-    from .plan import Study, TASKS, TOOLS, SUFFIXES, executable, get_study, resolve_tasks, study_steps
+    from .plan import (
+        SUFFIXES,
+        TASKS,
+        TOOLS,
+        Study,
+        executable,
+        get_study,
+        resolve_tasks,
+        study_steps,
+    )
 
     root = Path(root).resolve()
     if not root.is_dir():
@@ -283,8 +299,9 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
         raise ValueError("Unsupported reference build")
     if tasks and question:
         raise ValueError("Use --task or --question, not both")
+    study = get_study(root, study_id) if study_id else None
     if question:
-        selected, extras = _parse_question(question)
+        selected, extras = _parse_question(question, study)
     elif tasks:
         supported = set(TASKS) | set(EXTRAS) | {item[1] for item in SPECIAL.values()}
         if set(tasks) - supported:
@@ -294,7 +311,6 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
         selected, extras = [], []
         if not study_id:
             raise ValueError("Provide a study, natural-language question or task")
-    study = get_study(root, study_id) if study_id else None
     if study and build and study.build and study.build != build:
         raise ValueError("Requested build conflicts with the registered study")
     if study and selected and not set(selected) <= set(resolve_tasks(study.tasks)):
@@ -339,23 +355,34 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
     required = input_requirements(study, steps, TASKS)
     if "plink" in steps and "dosage" in required and not study.dosage:
         required.pop("dosage")
-    if "sbayesr" in steps and not (study.ldm or overrides.get("ldm")) and (study.bfile or overrides.get("bfile")):
+    if "sbayesr" in steps and "sbayes" not in steps and not (study.ldm or overrides.get("ldm")) and (study.bfile or overrides.get("bfile")):
         uses = required.pop("ldm", [])
         required.setdefault("bfile", []).extend(uses)
     for key, used in required.items():
-        value = getattr(study, key)
+        value = overrides.get(key, getattr(study, key)) if key in ("ld_build", "ld_ancestry") else getattr(study, key)
         if key == "bfile":
-            role = "study" if set(used) & {"plink", "grm", "greml", "regenie", "saige_gene"} else "curated"
+            role = "study" if set(used) & {"plink", "grm", "greml", "regenie", "saige_gene", "bayes", "fastgwa"} else "curated"
             desc = "Matching study cohort or ancestry/build-matched LD: same .bed/.bim/.fam prefix"
         else:
             role, desc = POLICY.get(key, ("parameter", key))
+            if key in {"prs_eigen", "prs_ldpanel", "prs_annot", "magma_gene_loc", "fusion_weights",
+                       "predixcan_model", "predixcan_covariance", "multixcan_models", "multixcan_covariance"}:
+                role = "curated"
         if key == "bfile" and role == "curated":
             desc += "; no tutorial/1000 Genomes default for production COJO"
         if key == "ldm" and "sbayesr" in used:
             desc += "; large public resources: https://gctbhub.cloud.edu.au/software/gctb/#Download"
         asset = _asset_for(rows, "clinvar_vcf", build) if key == "clinvar_vcf" else None
-        if role == "parameter":
+        if key == "meta_studies":
+            ok = len(value) >= 2 and all(_exists(root, v) for v in value)
+            status = "local_declared" if ok else "invalid_declared_path" if value else "study_input_required"
+            path = None
+        elif role == "parameter":
             status = "provided" if value else "parameter_required"
+            if key in ("ld_build", "ld_ancestry", "twas_build", "prs_target_build"):
+                expected = study.ancestry if key == "ld_ancestry" else study.build
+                if expected and value and expected != value:
+                    status = "incompatible_reference_metadata"
             path = None
         elif value:
             ok = _exists(root, value, SUFFIXES.get(key, ("",)))
@@ -402,8 +429,15 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
 
     if steps and set(steps) - {"scdrs", "single_cell", "clawbio", "spatial_plot", "gene_set_enrichment"} and not build:
         requirements.append({"input": "build", "kind": "parameter", "status": "parameter_required", "description": "Declare GRCh37 or GRCh38"})
+    if "upstream" in steps:
+        for name, item in study.native_inputs.items():
+            ok = _exists(root, item.path, item.parts())
+            requirements.append({"input": f"native.{name}", "kind": "study", "used_by": ["upstream"],
+                                 "status": "local_declared" if ok else "invalid_declared_path"})
     if set(steps) & {"cojo", "smr", "sbayesr"}:
         for key in ("ancestry", "ld_build", "ld_ancestry"):
+            if key in required:
+                continue
             value = overrides.get(key, getattr(study, key))
             expected = study.build if key == "ld_build" else study.ancestry if key == "ld_ancestry" else None
             label = "incompatible_reference_metadata" if value and expected and value != expected else "provided" if value else "parameter_required"
@@ -414,7 +448,19 @@ def reference_plan(root, *, study_id=None, question=None, tasks=None, build=None
                              "status": "provided" if study.outcome_sd else "parameter_required"})
     packages = {"tensorqtl": "tensorqtl", "single_cell": "scanpy", "human_align": "biopython"}
     tools = sorted({TOOLS[step] for step in steps if step in TOOLS})
+    from .upstream import prefix
+    available = {tool: bool(executable(tool)) for tool in tools}
+    additional = {step.tool for step in study.native_steps} if "upstream" in steps else set()
+    for step in steps:
+        additional.update({"metasoft": ["metasoft"], "fusion": ["fusion"], "spredixcan": ["spredixcan"],
+                           "smultixcan": ["spredixcan", "smultixcan"], "prs_cs": ["prscs"]}.get(step, []))
+    for tool in sorted(additional):
+        try:
+            prefix(tool, executable, root)
+            available[tool] = True
+        except ValueError:
+            available[tool] = False
     return {"study": study_id, "resolved_tasks": steps + extras, "build": build,
-            "requirements": requirements, "native_tools": {tool: bool(executable(tool)) for tool in tools},
+            "requirements": requirements, "native_tools": available,
             "python_packages": {step: packages[step] for step in steps if step in packages},
             "transfers": transfers, "remaining_budget_bytes": remaining, "research_inputs_sent": False}

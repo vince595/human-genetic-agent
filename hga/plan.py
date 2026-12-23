@@ -11,10 +11,23 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field
 
-from .pipeline_config import EXTERNAL, PIPELINES, RESOURCES, PipelineFields, extra_checks, requirements
+from .pipeline_config import (
+    EXTENSIONS,
+    EXTERNAL,
+    HANDLERS,
+    PIPELINES,
+    RESOURCES,
+    PipelineFields,
+    extra_checks,
+    requirements,
+)
 
 Build = Literal["GRCh37", "GRCh38"]
 Task = Literal[
+    "upstream", "fastgwa", "bayes", "sbayes", "sbayesrc", "magma", "magma_sets", "magma_property",
+    "meta_ivw", "meta_random", "metal", "plink_meta", "gwama", "metasoft",
+    "prs_score", "prs_sbayesr", "prs_sbayesrc", "prs_cs",
+    "fusion", "spredixcan", "smultixcan",
     "vep", "functional_masks", "regenie", "saige_gene", "ldsc", "scdrs",
     "gwas",
     "cis_qtl",
@@ -98,6 +111,7 @@ class Study(PipelineFields):
 
 # Dependency order is also the execution order.
 TASKS = {
+    **{s: HANDLERS[s].TASKS[s] for s in ("meta_ivw", "meta_random", "metal", "plink_meta", "gwama", "metasoft")},
     **PIPELINES,
     "plink": ("PLINK BED to effect allele dosages", [], ["bfile"]),
     "gwas": ("Summary QC, Manhattan/QQ and COJO-format export", [], ["summary"]),
@@ -124,7 +138,7 @@ TASKS = {
     "grm": ("GCTA genomic relationship matrix", [], ["bfile"]),
     "greml": ("GCTA quantitative trait GREML", ["grm"], ["pheno"]),
     "cojo": (
-        "GCTA conditional and joint selection",
+        "GCTA COJO stepwise selection, joint or conditional tests",
         ["gwas"],
         ["bfile", "ld_build", "ancestry", "ld_ancestry"],
     ),
@@ -137,8 +151,11 @@ TASKS = {
                     ["query_fasta", "reference_fasta", "reference_region"]),
     "clinvar_annotate": ("Join local human SNVs to a matching ClinVar VCF", [],
                         ["input_vcf", "clinvar_vcf"]),
+    **{step: module.TASKS[step] for step, module in HANDLERS.items()},
 }
+TASKS["scdrs"] = TASKS.pop("scdrs")  # Optional MAGMA output is produced first.
 TOOLS = {
+    **{step: tool for ext in EXTENSIONS for step, tool in ext.TOOLS.items()},
     **EXTERNAL,
     "rvtests": "rvtest",
     "plink": "plink",
@@ -152,6 +169,7 @@ TOOLS = {
     "clawbio": "clawbio",
 }
 SUFFIXES = {
+    **{key: suffix for ext in EXTENSIONS for key, suffix in ext.SUFFIXES.items()},
     "test_bfile": [".bed", ".bim", ".fam"],
     "saige_vcf": ["", ".csi"],
     "ldsc_ref": [".l2.ldscore.gz", ".l2.M_5_50"],
@@ -178,6 +196,8 @@ def executable(name: str) -> str | None:
 
 def resolve_tasks(tasks: list[str]) -> list[str]:
     selected = set(tasks)
+    if selected - TASKS.keys():
+        raise ValueError("Unknown action")
     for task in reversed(TASKS):
         if task in selected:
             selected.update(TASKS[task][1])
@@ -187,6 +207,11 @@ def resolve_tasks(tasks: list[str]) -> list[str]:
 def study_steps(study: Study, tasks: list[str]) -> list[str]:
     """Resolve optional genotype conversion before selecting any LD resources."""
     steps = resolve_tasks(tasks)
+    if ("scdrs" in steps and study.scdrs_source == "magma"
+            and "magma" in resolve_tasks(study.tasks)):
+        steps = resolve_tasks([*steps, "magma"])
+    if "gwas" in steps and study.summary_from and study.summary_from in study.tasks:
+        steps = resolve_tasks([*steps, study.summary_from])
     if "burden" in steps and not study.variant_sets and "functional_masks" in study.tasks:
         steps = resolve_tasks(steps + ["functional_masks"])
     if "functional_masks" in steps and not study.vep_vcf and "vep" in study.tasks:
@@ -232,7 +257,7 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
         required.add("build")
     if "plink" in steps and not study.dosage:
         required.discard("dosage")
-    if "sbayesr" in steps and not study.ldm and study.bfile:
+    if "sbayesr" in steps and "sbayes" not in steps and not study.ldm and study.bfile:
         required.remove("ldm")
         required.add("bfile")
     errors = [f"Missing field {key}" for key in sorted(required) if not getattr(study, key)]
@@ -288,18 +313,37 @@ def plan(root: Path, name: str, requested: list[Task] | None = None):
     for tool in sorted({TOOLS[s] for s in steps if s in TOOLS}):
         found = executable(tool)
         if found:
-            binaries[tool] = str(Path(found).resolve())
+            binaries[tool] = str(Path(found).absolute())
         else:
             errors.append(f"Missing tool {tool}")
     extra_checks(study, steps, binaries, paths, errors)
+    for module in EXTENSIONS:
+        if module.TASKS.keys() & set(steps):
+            module.check(root, study, steps, paths, binaries, errors)
     public = {
         "study": name,
         "synthetic": study.synthetic,
         "steps": steps,
         "blockers": errors,
-        "network_lookup": "clawbio" in steps,
+        "network_lookup": "clawbio" in steps or ("upstream" in steps and any(
+            step.tool == "clawbio" for step in study.native_steps)),
         "ready": not errors,
     }
+    if set(steps) & {"meta_ivw", "meta_random", "metal", "plink_meta", "gwama", "metasoft"}:
+        public["meta_settings"] = {"cohorts": len(study.meta_studies), "scheme": study.meta_scheme,
+                                   "overlap": study.meta_overlap, "outcome_type": study.outcome_type}
+    if "meta_random" in steps:
+        public["meta_tau"] = study.meta_tau
+    if "upstream" in steps:
+        public["upstream_tools"] = [step.tool for step in study.native_steps]
+    if "gwas" in steps and study.summary_from:
+        public["summary_from"] = study.summary_from
+    if set(steps) & {"bayes", "sbayes"}:
+        public["gctb_model"] = study.gctb_model
+    if "cojo" in steps:
+        public["cojo_settings"] = {"mode": study.cojo_mode, "collinear": study.cojo_collinear}
+        if study.cojo_mode == "select":
+            public["cojo_settings"]["p"] = study.cojo_p
     if "rvtests" in steps:
         public["rvtests_settings"] = {
             "test": study.rvtests_test, "max_maf": study.rvtests_max_maf,

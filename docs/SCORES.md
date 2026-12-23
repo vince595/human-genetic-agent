@@ -58,3 +58,25 @@ On Windows the equivalent paths are `.scores\Scripts\scdrs` and `.scores\Scripts
 - Use a tab-separated .gs file headed `TRAIT` and `GENESET`. Each row contains a safe trait name and at least ten distinct comma-separated genes, optionally weighted as `GENE:weight`. Check overlap after matching. Optional `scdrs_cov` is a tab-separated cell-by-covariate table with cell IDs as its index.
 - Omit `scdrs_group` for score-only analysis. Otherwise use an existing obs column. HGA requests normalized control scores, then runs `perform-downstream`. Retaining controls increases storage with cell count × controls × traits.
 - Inspect `scdrs.tsv` and `scores/`. BH on cell pval is per trait. The downstream group association and heterogeneity tests have their own Monte Carlo P values. Account for donor dependence and multiple groups in inference.
+
+## From GWAS statistics to single cells
+
+The existing `scdrs` action accepts one gene-set source. The default `gs` consumes a local `scdrs_gs`. Set `scdrs_source` to `pval` or `zscore` and supply `scdrs_stats` for an existing gene-by-trait table headed `GENE` followed by named traits. Use human symbols shared with the expression matrix. For either table, the adapter calls `scdrs munge-gs` before scoring.
+
+To start with GWAS data, explicitly register [MAGMA](MAGMA.md) and set `scdrs_source` to `magma`. Supply a tab-delimited, one-to-one `GENE SYMBOL` map with MAGMA IDs and the human symbols used by the H5AD file. HGA reports mapped and dropped genes. Inspect the overlap with genes expressed in the target cells before interpreting scores.
+
+~~~json
+{
+  "tasks": ["magma", "scdrs"],
+  "build": "GRCh37", "ancestry": "EAS",
+  "ld_build": "GRCh37", "ld_ancestry": "EAS",
+  "summary": "gwas/trait.tsv.gz", "bfile": "ld/eas",
+  "magma_gene_loc": "genes/GRCh37.loc",
+  "h5ad": "cells/data.h5ad", "scdrs_source": "magma",
+  "scdrs_map": "genes/id_to_symbol.tsv", "scdrs_trait": "Trait",
+  "scdrs_top": 1000, "scdrs_weight": "zscore",
+  "scdrs_group": "cell_type", "scdrs_corr": "pseudotime", "scdrs_gene": true
+}
+~~~
+
+In this study `--tasks scdrs` resolves GWAS QC, MAGMA and scDRS in order. MAGMA gene Z statistics are mapped before `munge-gs`. Choose `uniform` or `zscore` gene weights and the maximum number of genes. Inspect `gene_stats.tsv` and `derived.gs`. Optional `scdrs_corr` names one continuous variable in `obs`. `scdrs_gene` requests correlations between expression and scores. Correlations with genes already used in a score can reflect how that score was constructed. Keep cell-level and donor-level evidence separate.

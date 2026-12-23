@@ -2,7 +2,22 @@
 
 [English](INSTALL.md) · [首页](README.zh-CN.md) · [正式发布包](https://github.com/vince595/human-genetic-agent/releases/tag/v1.0.0)
 
-## 选择安装方式
+## 安装当前主分支
+
+本次仍使用 `1.0.0` 版本号。建议在新的虚拟环境中从当前主分支安装，并用 `git rev-parse HEAD` 记录提交号。已有同版本安装且依赖已齐全时，在源码目录执行 `python -m pip install --force-reinstall --no-deps .`。外部软件与参考数据配置见[软件功能索引](UPSTREAM.md)。
+
+~~~sh
+git clone https://github.com/vince595/human-genetic-agent.git
+cd human-genetic-agent
+python -m venv .venv
+# 激活环境后执行
+python -m pip install ".[server]"
+hga tools
+~~~
+
+## 历史发布包与平台配置
+
+下方 wheel 和压缩包对应原始标签。使用本次扩展功能时，请从上述源码目录安装，可选依赖写作 `.[EXTRA]`。
 
 - 首次使用推荐 Python 3.12。下载 `HGA-1.0.0-source.zip`，核对发布页的 `HGA-1.0.0-SHA256SUMS.txt`，解压到可写目录，在 HGA 内执行 `python start.py`。启动器使用 `.hga-env`，工作区为 `results/`。再次启动会重用本地环境。
 - 需要固定路径供 MCP 客户端调用时，建议安装 wheel。HGA 没有发布到 PyPI。下载 wheel 后使用以下平台命令，不需要全局安装。

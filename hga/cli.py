@@ -9,6 +9,7 @@ from .agent import act, catalog, propose
 from .demo import generate, generate_burden
 from .engine import verify
 from .plan import TASKS
+from .upstream import INDEX, describe
 
 
 def main():
@@ -46,9 +47,11 @@ def main():
     api = commands.add_parser("api", help="Local HTTP API")
     api.add_argument("--port", type=int, default=8765)
     api.add_argument("--host", choices=["127.0.0.1", "0.0.0.0"], default="127.0.0.1")
-    native = commands.add_parser("native", help="Run official GCTA or OSCA options explicitly")
+    tools = commands.add_parser("tools", help="Find upstream analyses and executable settings")
+    tools.add_argument("tool", choices=sorted(INDEX), nargs="?")
+    native = commands.add_parser("native", help="Forward official options to a locally installed tool")
     native.add_argument("--job-dir", type=Path)
-    native.add_argument("tool", choices=["gcta", "osca"])
+    native.add_argument("tool", choices=sorted(INDEX))
     native.add_argument("flags", nargs=argparse.REMAINDER)
     spatial = commands.add_parser("gsmap", help="Install and run the official gsMap GWAS–spatial CLI (Linux)")
     spatial_actions = spatial.add_subparsers(dest="spatial_action", required=True)
@@ -108,6 +111,10 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     try:
+        if args.command == "tools":
+            print(json.dumps({k: describe(k) for k in INDEX if not args.tool or k == args.tool},
+                             ensure_ascii=False, indent=2))
+            return 0
         if args.command == "refs":
             from .references import reference_plan
 
@@ -124,7 +131,7 @@ def main():
         if args.command == "native":
             from .native import run_native
 
-            return run_native(args.tool, args.flags, args.job_dir)
+            return run_native(args.tool, args.flags, args.job_dir, root=root)
         if args.command == "fetch-tools":
             from .fetch import fetch_tools
 

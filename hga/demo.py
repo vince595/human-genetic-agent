@@ -29,7 +29,7 @@ def generate(root: Path):
     if not studies.resolve().is_relative_to(root):
         raise ValueError("Studies directory outside workspace")
     studies.mkdir(parents=True, exist_ok=True)
-    if any((studies / f"{name}.json").exists() for name in ["demo", "demo-gcta", "demo-gwaslab"]):
+    if any((studies / f"{name}.json").exists() for name in ["demo", "demo-gcta", "demo-gwaslab", "demo-meta"]):
         raise ValueError("Demo studies exist. Run 'hga run demo' or choose another workspace.")
     data.mkdir(exist_ok=False)
     rng = np.random.default_rng(712)
@@ -77,7 +77,18 @@ def generate(root: Path):
         data / "phenotype.txt", sep="\t", header=False, index=False
     )
     base = {"synthetic": True, "build": "GRCh38", "summary": "demo-data/gwas.tsv"}
+    # Independent synthetic estimates on the same variant grid. Deliberately reverse one allele pair.
+    z2 = rng.normal(size=m)
+    z2[[80, 340]] = [5, -4]
+    cohort_b = variants.assign(EAF=eaf, BETA=z2 * se, SE=se, P=2 * norm.sf(abs(z2)), N=10000)
+    cohort_b.loc[80, ["EA", "NEA", "EAF", "BETA"]] = ["G", "A", 1-eaf[80], -z2[80]*se[80]]
+    cohort_b.to_csv(data / "cohort_b.tsv", sep="\t", index=False)
     configs = {
+        "demo-meta": dict(
+            synthetic=True, build="GRCh38", tasks=["meta_ivw", "meta_random", "gwas"], outcome_type="quant",
+            meta_studies=["demo-data/gwas.tsv", "demo-data/cohort_b.tsv"],
+            meta_overlap="independent", summary_from="meta_ivw",
+        ),
         "demo": dict(
             base,
             tasks=["convert"],

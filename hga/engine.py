@@ -12,11 +12,11 @@ from .analysis import align, cis_qtl, gwas
 from .backends import run_backend
 from .formats import exchange
 from .molecular import compare_tensor, single_cell
+from .pipeline_config import HANDLERS, PIPELINES
 from .plan import Study, Task, plan
-from .reporting import report
 from .plots import draw
-from .pipeline_config import PIPELINES
 from .regional_plot import draw_regional
+from .reporting import report
 
 
 def digest(path):
@@ -45,6 +45,7 @@ def verify(root: Path, run_id: str):
     if study != Study.model_validate(audit["config"]):
         changes.append("configuration")
     for category, current in (("inputs", paths), ("executables", binaries)):
+        changes.extend(f"{category}/{name}" for name in sorted(current.keys() - audit[category].keys()))
         for name, fingerprint in audit[category].items():
             if name not in current or digest(current[name]) != fingerprint:
                 changes.append(f"{category}/{name}")
@@ -127,11 +128,11 @@ def review(metrics):
         )
         if not metrics["align"]["aligned_pairs"]:
             notes.append("No interpretable pairs. Check identifiers, alleles and coordinates.")
-    if "cojo" in metrics or "sbayesr" in metrics:
+    if {"cojo", "sbayesr", "sbayes", "sbayesrc", "prs_cs", "magma"} & metrics.keys():
         notes.append(
             "Review LD population and allele frequencies against source metadata before interpretation."
         )
-    if "sbayesr" in metrics:
+    if {"sbayesr", "sbayes", "bayes", "sbayesrc", "prs_cs"} & metrics.keys():
         notes.append(
             "Check independent chains and convergence before interpreting posterior estimates."
         )
@@ -165,7 +166,9 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
         summary = qtl = None
         analysis_paths = paths.copy()
         for step in public["steps"]:
-            if step in PIPELINES:
+            if step in HANDLERS:
+                result = HANDLERS[step].run(step, analysis_paths, study, binaries, stage, commands)
+            elif step in PIPELINES:
                 from .annotations import functional_masks, vep
                 from .cohort import regenie, saige_gene
                 from .population import ldsc, scdrs
@@ -176,7 +179,15 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
                     analysis_paths["variant_sets"] = stage / "variant_sets.tsv"
                     analysis_paths["mask_members"] = stage / "mask_members.tsv"
             elif step == "gwas":
-                summary, result = gwas(paths["summary"], stage)
+                if study.summary_from:
+                    filename = ("meta_random.tsv" if study.summary_from == "meta_random"
+                                else f"{study.summary_from}_fixed.tsv")
+                    source = stage / filename
+                else:
+                    source = paths["summary"]
+                summary, result = gwas(source, stage)
+                if study.summary_from:
+                    result["summary_from"] = study.summary_from
             elif step == "rvtests":
                 from .rvtests import run_rvtests
 
@@ -237,6 +248,8 @@ def run(root: Path, name: str, requested: list[Task] | None = None):
                 info["metrics"]["regional_plot"] = regional
         if audit["inputs"] != {k: digest(p) for k, p in paths.items()}:
             raise RuntimeError("Inputs changed during analysis")
+        if audit["executables"] != {k: digest(p) for k, p in binaries.items()}:
+            raise RuntimeError("Executables changed during analysis")
         info.update(
             status="completed", notes=review(info["metrics"]), report=f"runs/{run_id}/report.md"
         )

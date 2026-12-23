@@ -1,4 +1,4 @@
-"""Explicit, local entry point for the full upstream GCTA and OSCA command lines."""
+"""Explicit, local entry point for the installed upstream command lines."""
 import base64
 import gzip
 import io
@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from .plan import executable
+from .upstream import prefix
 
 LINUX_PATHS = {
     "gcta": "gcta-1.95.4-linux-x86_64/gcta64",
@@ -126,7 +127,7 @@ poweroff -f
     return 0
 
 
-def run_native(tool, args, job=None):
+def run_native(tool, args, job=None, *, root=None):
     if args[:1] == ["--"]:
         args = args[1:]
     if not args:
@@ -134,11 +135,13 @@ def run_native(tool, args, job=None):
     job = job.resolve(strict=True) if job else None
     if job is not None and not job.is_dir():
         raise ValueError("--job-dir must be a directory")
-    if os.name == "nt" and os.getenv("HGA_LINUX_HOME"):
+    if tool in LINUX_PATHS and os.name == "nt" and os.getenv("HGA_LINUX_HOME"):
         return run_guest(Path(os.environ["HGA_LINUX_HOME"]).resolve(), tool, args, job)
-    program = executable("gcta64" if tool == "gcta" else "osca")
-    if not program:
-        raise ValueError(f"{tool} not found; on Linux run hga fetch-tools --full")
+    launch = prefix(tool, executable, root)
+    return subprocess.call([*launch, *args], cwd=job, env=native_env(tool))
+
+
+def native_env(tool):
     env = os.environ.copy()
     if os.name == "posix":
         env.setdefault("APPIMAGE_EXTRACT_AND_RUN", "1")
@@ -147,5 +150,5 @@ def run_native(tool, args, job=None):
             if libs.is_dir():
                 existing = env.get("LD_LIBRARY_PATH")
                 env["LD_LIBRARY_PATH"] = str(libs) + (os.pathsep + existing if existing else "")
-    return subprocess.call([program, *args], cwd=job, env=env)
+    return env
 
