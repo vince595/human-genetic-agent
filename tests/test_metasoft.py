@@ -83,5 +83,5 @@ def test_real_metasoft(tmp_path):
     assert row.BETA_FE == pytest.approx(.2, abs=1e-6)
     assert row.BETA_RE == pytest.approx(.32, abs=1e-6)
     assert row.TAU_SQUARE == pytest.approx(.1, abs=1e-6)
-    assert 0 < row.PVALUE_RE2 < 1
+    assert row.PVALUE_RE2 == pytest.approx(0.0192876, abs=1e-6)
     assert verify(tmp_path, info["run_id"])["verified"]

@@ -50,7 +50,7 @@ def _write_inputs(pool, estimates, out):
 def _validate(path, expected, random):
     data = pd.read_csv(path, sep=r"\s+", dtype=str, keep_default_na=False)
     required = {
-        "rs_number", "reference_allele", "other_allele", "beta", "se", "p-value",
+        "rs_number", "reference_allele", "other_allele", "beta", "se", "z", "p-value",
         "q_statistic", "q_p-value", "i2", "n_studies",
     }
     if not required <= set(data):
@@ -63,7 +63,7 @@ def _validate(path, expected, random):
             & (data.other_allele.str.upper() == expected.NEA)
             & (data.n_studies.astype(int) == expected.K)).all():
         raise ValueError("GWAMA allele orientation or number of studies differs from input")
-    values = data[["beta", "se", "p-value", "q_statistic", "q_p-value", "i2"]].astype(float)
+    values = data[["beta", "se", "z", "p-value", "q_statistic", "q_p-value", "i2"]].astype(float)
     if (not np.isfinite(values).all().all() or (values.se <= 0).any()
             or not values["p-value"].between(0, 1).all()
             or not values["q_p-value"].between(0, 1).all()
@@ -73,6 +73,8 @@ def _validate(path, expected, random):
     for column, reference in [("beta", expected.BETA), ("se", expected.SE)]:
         if not np.allclose(values[column], reference, atol=1e-6, rtol=1e-4):
             raise ValueError(f"GWAMA {column} disagrees with the independent numerical check")
+    if not np.allclose(values.z.abs(), (expected.BETA / expected.SE).abs(), atol=1e-6, rtol=1e-5):
+        raise ValueError("GWAMA Z disagrees with the independent numerical check")
     if not random and not np.allclose(values.q_statistic, expected.Q, atol=1e-5, rtol=1e-4):
         raise ValueError("GWAMA Cochran Q disagrees with the independent numerical check")
     return values
@@ -101,7 +103,14 @@ def run(task, paths, study, binaries, out, commands):
         z = abs(pool.BETA / pool.SE)
         pool["P"] = 2 * stats.norm.sf(z)
         pool["NEG_LOG10_P"] = -(np.log(2) + stats.norm.logsf(z)) / np.log(10)
-        if not np.allclose(native["p-value"], pool.P, atol=2e-6, rtol=1e-4):
+        # GWAMA 2.2.2+dfsg-5 reports P=.025369 for Z=2.236068 (normal P=.0253473).
+        # Check Z directly above. Check the printed P within half a hundredth of a
+        # Z unit, allowing half a unit in the last printed decimal for small P.
+        pool["P_GWAMA"] = native["p-value"]
+        metrics[f"{model}_max_abs_p_diff"] = float((pool.P_GWAMA - pool.P).abs().max())
+        lower = 2 * stats.norm.sf(z + 0.005) - 5.01e-7
+        upper = 2 * stats.norm.sf(np.maximum(z - 0.005, 0)) + 5.01e-7
+        if not pool.P_GWAMA.between(lower, upper).all():
             raise ValueError("GWAMA association P disagrees with the independent numerical check")
         pool.sort_values(["CHR", "POS", "SNP"]).to_csv(out / (prefix + ".tsv"), sep="\t")
         metrics[f"{model}_min_p"] = float(pool.P.min())

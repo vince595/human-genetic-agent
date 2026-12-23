@@ -36,7 +36,7 @@ The GEUVADIS development fixture divides 445 donors into groups of 223 and 222. 
 
 | Workflow | Evidence on synthetic data | Remaining checks |
 | --- | --- | --- |
-| Meta-analysis | Reversed effects, varying per-variant study counts and two independent scalar references for DL and PM. Native PLINK 1.9 quantitative and log-odds examples. | METAL, GWAMA and METASOFT have command and output fixtures. Validate the selected external installation, overlap handling and estimator before production use. |
+| Meta-analysis | Reversed effects, varying per-variant study counts and two independent scalar references for DL and PM. Native PLINK 1.9 quantitative and log-odds examples. Linux CI runs METAL with both weighting schemes, GWAMA and METASOFT 2.0.1 on synthetic inputs. | Review the [GWAMA probability comparison](GWAMA.md). Overlap estimation and calibration of RE2 require separate checks. |
 | GCTA 1.95.4 | Native COJO selection, joint and conditional analyses on 1,000 markers. Native fastGWA-MLM and GLMM on 240 participants with 3,500 markers. | Sparse GRM and phenotype quality remain study-specific. |
 | GCTB 2.5.5 | Short native smoke runs covered the six individual models and SBayesC/S/R, plus SBayesRC with imputation. | BayesNS produced nonfinite effects on two small examples and HGA rejected them. A different initialization gave finite effects. See [model notes](BAYES.md). Short runs cannot establish convergence. |
 | PRS | Native PRS-CS and PLINK 2 projection. SBayesR and SBayesRC score sums matched direct dosage products in 60 synthetic targets. | No external validation of discrimination, calibration or transferability. |
